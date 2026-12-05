@@ -1,22 +1,30 @@
-
 package id.migbattle.android
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.os.Bundle
 import android.graphics.Color
-import android.view.Gravity
-import android.view.ViewGroup
-import android.widget.*
-import android.text.InputType
+import android.graphics.Typeface
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.text.InputType
 import android.util.Base64
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
-import java.security.SecureRandom
 import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -25,335 +33,539 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 
 class MainActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("migbattle_vault", MODE_PRIVATE) }
+    private val ui = Handler(Looper.getMainLooper())
+    private val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).build()
+    private val accounts = mutableListOf<Account>()
+    private val keyAlias = "MIGBATTLE_AES_KEY"
 
-    private val prefs by lazy {
-        getSharedPreferences("migbattle_vault", MODE_PRIVATE)
+    private lateinit var roomInput: EditText
+    private lateinit var targetInput: EditText
+    private lateinit var accountList: LinearLayout
+    private lateinit var activityLog: TextView
+    private lateinit var accountCount: TextView
+    private lateinit var connectionCount: TextView
+
+    private val bg = Color.rgb(15, 13, 30)
+    private val white = Color.WHITE
+    private val gray = Color.LTGRAY
+    private val green = Color.rgb(70, 205, 130)
+    private val orange = Color.rgb(255, 165, 65)
+
+    private class Account(val username: String, var password: String) {
+        var socket: WebSocket? = null
+        var connected = false
+        var manualClose = false
+        var retryCount = 0
+        var canRead = false
+        var canJoin = false
+        var canKick = false
+        val joinedRooms = mutableSetOf<String>()
+        var statusView: TextView? = null
     }
-
-    private val alias = "MIGBATTLE_AES_KEY"
-
-    data class Account(
-        var username: String = "",
-        var password: String = ""
-    )
-
-    private val accounts = MutableList(10) { Account() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(22, 18, 43)
-        window.navigationBarColor = Color.rgb(22, 18, 43)
-
-        if (prefs.contains("master_hash")) {
-            showUnlock()
-        } else {
-            showSetup()
-        }
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        if (prefs.contains("master_hash")) showUnlock() else showCreateMaster()
     }
 
-    private fun derive(password: String, salt: ByteArray): ByteArray {
-        val spec = PBEKeySpec(
-            password.toCharArray(), salt, 120000, 256
-        )
-        return SecretKeyFactory
-            .getInstance("PBKDF2WithHmacSHA1")
-            .generateSecret(spec).encoded
-    }
-
-    private fun showSetup() {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(30, 40, 30, 30)
-            setBackgroundColor(Color.rgb(15, 13, 30))
-        }
-
-        box.addView(label("MIGBATTLE"))
-        box.addView(label("Buat password utama"))
-        val p1 = edit("Password utama", true)
-        val p2 = edit("Ulangi password utama", true)
-        box.addView(p1)
-        box.addView(p2)
-
-        box.addView(button("BUAT PASSWORD") {
-            val a = p1.text.toString()
-            val b = p2.text.toString()
-
-            if (a.length < 8) {
-                toast("Minimal 8 karakter.")
-            } else if (a != b) {
-                toast("Password tidak sama.")
-            } else {
-                val salt = ByteArray(16)
-                SecureRandom().nextBytes(salt)
-                val hash = derive(a, salt)
-
-                prefs.edit()
-                    .putString("master_salt",
-                        Base64.encodeToString(salt, Base64.NO_WRAP))
-                    .putString("master_hash",
-                        Base64.encodeToString(hash, Base64.NO_WRAP))
-                    .apply()
-
-                showHome()
+    // Master password is only the local app lock; it is never sent to MigReborn.
+    private fun showCreateMaster() {
+        val page = basePage()
+        page.gravity = Gravity.CENTER
+        page.addView(label("MIGBATTLE", 30, white, true, Gravity.CENTER))
+        page.addView(label("Buat password utama aplikasi", 16, gray, false, Gravity.CENTER))
+        val first = edit("Password utama (minimal 8 karakter)", true)
+        val second = edit("Ulangi password utama", true)
+        page.addView(first)
+        page.addView(second)
+        page.addView(button("BUAT PASSWORD & MASUK") {
+            val a = first.text.toString()
+            val b = second.text.toString()
+            when {
+                a.length < 8 -> toast("Password utama minimal 8 karakter.")
+                a != b -> toast("Kedua password tidak sama.")
+                else -> {
+                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+                    val hash = masterHash(a, salt)
+                    prefs.edit()
+                        .putString("master_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                        .putString("master_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
+                        .apply()
+                    showDashboard(restore = false)
+                }
             }
         })
-
-        setContentView(box)
+        setContentView(wrap(page))
     }
 
     private fun showUnlock() {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(30, 40, 30, 30)
-            setBackgroundColor(Color.rgb(15, 13, 30))
-        }
-
-        box.addView(label("MIGBATTLE"))
-        box.addView(label("Masukkan password utama"))
-
+        val page = basePage()
+        page.gravity = Gravity.CENTER
+        page.addView(label("MIGBATTLE", 30, white, true, Gravity.CENTER))
+        page.addView(label("Masukkan password utama", 16, gray, false, Gravity.CENTER))
         val input = edit("Password utama", true)
-        box.addView(input)
-
-        box.addView(button("BUKA MIGBATTLE") {
+        page.addView(input)
+        page.addView(button("BUKA MIGBATTLE") {
             try {
-                val salt = Base64.decode(
-                    prefs.getString("master_salt", ""),
-                    Base64.NO_WRAP
-                )
-                val saved = Base64.decode(
-                    prefs.getString("master_hash", ""),
-                    Base64.NO_WRAP
-                )
-                val entered = derive(input.text.toString(), salt)
-
-                if (MessageDigest.isEqual(saved, entered)) {
-                    loadAccounts()
-                    showHome()
-                } else {
-                    toast("Password utama salah.")
-                }
-            } catch (e: Exception) {
-                toast("Gagal membuka penyimpanan.")
+                val salt = Base64.decode(prefs.getString("master_salt", ""), Base64.NO_WRAP)
+                val saved = Base64.decode(prefs.getString("master_hash", ""), Base64.NO_WRAP)
+                val entered = masterHash(input.text.toString(), salt)
+                if (MessageDigest.isEqual(saved, entered)) showDashboard(restore = true)
+                else toast("Password utama salah.")
+            } catch (_: Exception) {
+                toast("Tidak dapat memeriksa password utama.")
             }
         })
-
-        setContentView(box)
+        setContentView(wrap(page))
     }
 
-    private fun getKey(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore")
-        ks.load(null)
+    private fun masterHash(password: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(password.toCharArray(), salt, 150000, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded
+    }
 
-        val existing = ks.getKey(alias, null) as? SecretKey
-        if (existing != null) return existing
-
-        val generator = KeyGenerator.getInstance(
-            KeyProperties.KEY_ALGORITHM_AES,
-            "AndroidKeyStore"
-        )
-
+    private fun vaultKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore")
+        store.load(null)
+        (store.getKey(keyAlias, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(
             KeyGenParameterSpec.Builder(
-                alias,
-                KeyProperties.PURPOSE_ENCRYPT or
-                    KeyProperties.PURPOSE_DECRYPT
-            )
-                .setKeySize(256)
+                keyAlias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setKeySize(256)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(
-                    KeyProperties.ENCRYPTION_PADDING_NONE
-                )
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setRandomizedEncryptionRequired(true)
                 .build()
         )
-
         return generator.generateKey()
     }
 
-    private fun encrypt(data: String): String {
+    private fun encryptVault(value: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getKey())
-
-        val encrypted = cipher.doFinal(data.toByteArray(Charsets.UTF_8))
-        val combined = cipher.iv + encrypted
-
-        return Base64.encodeToString(combined, Base64.NO_WRAP)
+        cipher.init(Cipher.ENCRYPT_MODE, vaultKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
-    private fun decrypt(data: String): String {
-        val combined = Base64.decode(data, Base64.NO_WRAP)
-        val iv = combined.copyOfRange(0, 12)
-        val encrypted = combined.copyOfRange(12, combined.size)
-
+    private fun decryptVault(value: String): String {
+        val bytes = Base64.decode(value, Base64.NO_WRAP)
+        require(bytes.size > 12) { "Vault data invalid" }
+        val iv = bytes.copyOfRange(0, 12)
+        val encrypted = bytes.copyOfRange(12, bytes.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            getKey(),
-            GCMParameterSpec(128, iv)
-        )
-
+        cipher.init(Cipher.DECRYPT_MODE, vaultKey(), GCMParameterSpec(128, iv))
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
     private fun saveAccounts() {
         val array = JSONArray()
-
-        accounts.forEach {
-            array.put(
-                JSONObject()
-                    .put("username", it.username)
-                    .put("password", it.password)
-            )
-        }
-
-        prefs.edit()
-            .putString("accounts", encrypt(array.toString()))
-            .apply()
+        accounts.forEach { array.put(JSONObject().put("username", it.username).put("password", it.password)) }
+        prefs.edit().putString("accounts_encrypted", encryptVault(array.toString())).apply()
     }
 
-    private fun loadAccounts() {
-        try {
-            val encrypted = prefs.getString("accounts", null) ?: return
-            val array = JSONArray(decrypt(encrypted))
+    private fun showDashboard(restore: Boolean) {
+        accounts.clear()
+        renderMain()
+        if (restore) restoreAccounts()
+        refreshCounts()
+    }
 
+    private fun restoreAccounts() {
+        val encrypted = prefs.getString("accounts_encrypted", null) ?: return
+        try {
+            val array = JSONArray(decryptVault(encrypted))
             for (i in 0 until minOf(array.length(), 10)) {
                 val item = array.getJSONObject(i)
-                accounts[i] = Account(
-                    item.optString("username"),
-                    item.optString("password")
-                )
+                val username = item.optString("username").trim()
+                val password = item.optString("password")
+                if (username.isNotEmpty() && password.isNotEmpty()) addAccount(username, password, persist = false, connect = true)
             }
-        } catch (e: Exception) {
-            toast("Penyimpanan akun tidak dapat dibaca.")
+            log("${accounts.size} akun dipulihkan. Login otomatis dimulai.")
+        } catch (_: Exception) {
+            toast("Penyimpanan akun tidak dapat dibuka. Data aplikasi mungkin berubah.")
         }
     }
 
-    private fun showHome() {
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(22, 25, 22, 25)
-            setBackgroundColor(Color.rgb(15, 13, 30))
+    private fun lockApp() {
+        try { saveAccounts() } catch (_: Exception) { toast("Gagal menyimpan akun terenkripsi.") }
+        accounts.forEach {
+            it.manualClose = true
+            it.socket?.close(1000, "app locked")
+            it.password = ""
         }
+        accounts.clear()
+        showUnlock()
+    }
 
-        page.addView(label("MIGBATTLE"))
-        page.addView(label("Multi ID • Maksimal 10 akun"))
-        page.addView(label("Penyimpanan akun terenkripsi"))
+    private fun renderMain() {
+        val page = basePage()
+        page.gravity = Gravity.TOP
+        page.addView(label("MIGBATTLE", 28, white, false, Gravity.CENTER))
+        page.addView(label("Mig33 Reborn • Multi ID (maks. 10 akun)", 15, gray, false, Gravity.CENTER))
 
-        for (i in 0 until 10) {
+        roomInput = edit("Nama room", false)
+        targetInput = edit("Username target", false)
+        page.addView(roomInput)
+        page.addView(targetInput)
+        page.addView(button("TAMBAH AKUN") { showAddAccount() })
+
+        page.addView(label("Daftar akun", 15, gray))
+        accountCount = label("0 / 10 akun", 12, gray)
+        page.addView(accountCount)
+        accountList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(accountList)
+
+        page.addView(button("HUBUNGKAN KE SERVER") { connectAll() })
+        page.addView(button("MUAT PESERTA ROOM") { loadParticipants() })
+        page.addView(button("KIRIM VOTE-KICK") { chooseKickAccount() })
+
+        page.addView(label("Aktivitas", 15, gray))
+        activityLog = label("MigBattle siap dijalankan.", 13, gray)
+        page.addView(activityLog)
+        page.addView(button("KUNCI MIGBATTLE") { lockApp() })
+        connectionCount = label("Terhubung: 0", 12, gray)
+        page.addView(connectionCount)
+        setContentView(wrap(page))
+    }
+
+    private fun showAddAccount() {
+        if (accounts.size >= 10) { toast("Batas maksimal 10 akun."); return }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+        }
+        val username = EditText(this).apply { hint = "Username MigReborn"; singleLine = true }
+        val password = EditText(this).apply {
+            hint = "Password akun MigReborn"
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(username)
+        form.addView(password)
+        AlertDialog.Builder(this)
+            .setTitle("Tambah akun ${accounts.size + 1}/10")
+            .setView(form)
+            .setNegativeButton("BATAL", null)
+            .setPositiveButton("SIMPAN & LOGIN") { _, _ ->
+                val u = username.text.toString().trim()
+                val p = password.text.toString()
+                if (u.isBlank() || p.isBlank()) toast("Username dan password wajib diisi.")
+                else if (accounts.any { it.username.equals(u, true) }) toast("Akun sudah terdaftar.")
+                else addAccount(u, p, persist = true, connect = true)
+            }.show()
+    }
+
+    private fun addAccount(username: String, password: String, persist: Boolean, connect: Boolean) {
+        if (accounts.size >= 10) return
+        val account = Account(username, password)
+        accounts.add(account)
+        renderAccountRows()
+        refreshCounts()
+        log("Akun $username ditambahkan.")
+        if (persist) {
+            try { saveAccounts() } catch (_: Exception) { toast("Gagal menyimpan akun secara terenkripsi.") }
+        }
+        if (connect) openSocket(account)
+    }
+
+    private fun renderAccountRows() {
+        if (!::accountList.isInitialized) return
+        accountList.removeAllViews()
+        accounts.forEachIndexed { index, account ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(8, 10, 8, 10)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setBackgroundColor(Color.rgb(29, 25, 48))
             }
-
-            row.addView(label("ID ${i + 1}"))
-
-            val name = accounts[i].username.ifEmpty {
-                "Belum diisi"
-            }
-
-            row.addView(label(name))
-            row.addView(label("Kredensial lokal • Belum login server"))
-
-            row.addView(button("ATUR AKUN ${i + 1}") {
-                editAccount(i)
-            })
-
-            page.addView(row)
+            row.addView(label("ID ${index + 1} • ${account.username}", 14, white, true))
+            val status = label(if (account.connected) "● ONLINE" else "● BELUM TERHUBUNG", 12, if (account.connected) green else orange)
+            account.statusView = status
+            row.addView(status)
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            actions.addView(smallButton("HUBUNGKAN") {
+                account.manualClose = false
+                account.retryCount = 0
+                openSocket(account)
+            }, LinearLayout.LayoutParams(0, dp(42), 1f))
+            actions.addView(smallButton("PUTUS") {
+                account.manualClose = true
+                account.socket?.close(1000, "manual disconnect")
+                account.socket = null
+                account.connected = false
+                setStatus(account, "● DIPUTUS", orange)
+                refreshCounts()
+            }, LinearLayout.LayoutParams(0, dp(42), 1f))
+            actions.addView(smallButton("HAPUS") { removeAccount(account) }, LinearLayout.LayoutParams(0, dp(42), 1f))
+            row.addView(actions)
+            accountList.addView(row)
+            accountList.addView(space(7))
         }
-
-        page.addView(button("KUNCI MIGBATTLE") {
-            accounts.forEach {
-                it.password = ""
-            }
-            showUnlock()
-        })
-
-        val scroll = ScrollView(this)
-        scroll.addView(page)
-        setContentView(scroll)
     }
 
-    private fun editAccount(index: Int) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 10, 20, 5)
-        }
-
-        val username = edit("Username Mig33", false)
-        val password = edit(
-            "Password Mig33 (kosongkan untuk tetap memakai yang lama)",
-            true
-        )
-
-        username.setText(accounts[index].username)
-
-        box.addView(username)
-        box.addView(password)
-
+    private fun removeAccount(account: Account) {
         AlertDialog.Builder(this)
-            .setTitle("Pengaturan ID ${index + 1}")
-            .setView(box)
-            .setPositiveButton("SIMPAN") { _, _ ->
-                val user = username.text.toString().trim()
-                val pass = password.text.toString()
-
-                if (user.isEmpty()) {
-                    accounts[index] = Account()
-                } else if (pass.isNotEmpty()) {
-                    accounts[index] = Account(user, pass)
-                } else if (accounts[index].password.isEmpty()) {
-                    toast("Masukkan password akun.")
-                    return@setPositiveButton
-                } else {
-                    accounts[index].username = user
-                }
-
-                try {
-                    saveAccounts()
-                    showHome()
-                    toast("Akun tersimpan secara terenkripsi.")
-                } catch (e: Exception) {
-                    toast("Gagal menyimpan akun.")
-                }
-            }
+            .setTitle("Hapus ${account.username}?")
+            .setMessage("Akun akan dihapus dari penyimpanan MIGBATTLE.")
             .setNegativeButton("BATAL", null)
-            .show()
+            .setPositiveButton("HAPUS") { _, _ ->
+                account.manualClose = true
+                account.socket?.close(1000, "account removed")
+                accounts.remove(account)
+                try { saveAccounts() } catch (_: Exception) { toast("Gagal memperbarui penyimpanan.") }
+                renderAccountRows()
+                refreshCounts()
+                log("Akun ${account.username} dihapus.")
+            }.show()
     }
 
-    private fun label(value: String): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            setPadding(10, 12, 10, 12)
-        }
-    }
-
-    private fun edit(hintText: String, secret: Boolean): EditText {
-        return EditText(this).apply {
-            hint = hintText
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.LTGRAY)
-            setSingleLine(true)
-            if (secret) {
-                inputType = InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_VARIATION_PASSWORD
+    private fun connectAll() {
+        if (accounts.isEmpty()) { toast("Tambahkan akun terlebih dahulu."); return }
+        accounts.forEach {
+            if (!it.connected) {
+                it.manualClose = false
+                it.retryCount = 0
+                openSocket(it)
             }
         }
+        log("Perintah koneksi dikirim untuk ${accounts.size} akun.")
     }
 
-    private fun button(
-        value: String,
-        action: () -> Unit
-    ): Button {
-        return Button(this).apply {
-            text = value
-            setOnClickListener { action() }
+    private fun openSocket(account: Account) {
+        if (account.socket != null && account.connected) return
+        setStatus(account, "● MENGHUBUNGKAN…", orange)
+        val request = Request.Builder().url("wss://developer.mig33.id/developer/ws").build()
+        account.socket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                ui.post { setStatus(account, "● SOCKET TERBUKA • MENUNGGU LOGIN", orange) }
+            }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                ui.post { handleServerMessage(account, webSocket, text) }
+            }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                ui.post {
+                    account.connected = false
+                    account.socket = null
+                    setStatus(account, "● GAGAL: ${t.message ?: "koneksi"}", orange)
+                    refreshCounts()
+                    log("${account.username}: koneksi gagal.")
+                    scheduleReconnect(account)
+                }
+            }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                ui.post {
+                    account.connected = false
+                    account.socket = null
+                    setStatus(account, "● TERPUTUS", orange)
+                    refreshCounts()
+                    if (!account.manualClose) scheduleReconnect(account)
+                }
+            }
+        })
+    }
+
+    private fun handleServerMessage(account: Account, ws: WebSocket, raw: String) {
+        val message = try { JSONObject(raw) } catch (_: Exception) {
+            log("${account.username}: ${raw.take(180)}")
+            return
+        }
+        when (message.optString("type")) {
+            "auth.required" -> {
+                ws.send(JSONObject().put("type", "developer.login")
+                    .put("username", account.username)
+                    .put("password", account.password).toString())
+                setStatus(account, "● AUTENTIKASI…", orange)
+            }
+            "session.ready" -> {
+                account.connected = true
+                account.retryCount = 0
+                val developer = message.optJSONObject("data")?.optJSONObject("developer")
+                val permissions = developer?.optJSONArray("permissions") ?: JSONArray()
+                val set = (0 until permissions.length()).map { permissions.optString(it) }.toSet()
+                account.canRead = "rooms.read" in set
+                account.canJoin = "rooms.join" in set
+                account.canKick = "rooms.kick" in set
+                setStatus(account, "● ONLINE", green)
+                refreshCounts()
+                log("${account.username}: login berhasil. Izin: ${set.joinToString().ifBlank { "tidak ada" }}")
+                pingLoop(account)
+            }
+            "session.replaced" -> {
+                account.connected = false
+                account.manualClose = true
+                setStatus(account, "● SESI DIGANTI DI PERANGKAT LAIN", orange)
+                refreshCounts()
+                log("${account.username}: sesi diganti oleh koneksi lain.")
+            }
+            "room.join.result" -> {
+                val room = message.optJSONObject("data")?.optString("room")
+                    ?: roomInput.text.toString().trim()
+                if (room.isNotBlank()) {
+                    account.joinedRooms.add(room)
+                    log("${account.username}: berhasil memproses join room $room.")
+                    sendParticipants(account, room)
+                }
+            }
+            "room.participants.result" -> log("${account.username}: hasil peserta: ${message.toString().take(900)}")
+            "room.kick.queued" -> log("${account.username}: vote-kick masuk antrean. ${message.toString().take(250)}")
+            "error" -> {
+                val error = message.optJSONObject("data")?.optString("error") ?: "unknown_error"
+                log("${account.username}: API error $error")
+                if (error == "developer_login_failed") {
+                    account.manualClose = true
+                    account.connected = false
+                    account.socket?.close(1000, "invalid credentials")
+                    setStatus(account, "● LOGIN DITOLAK • PERIKSA PASSWORD", orange)
+                    refreshCounts()
+                }
+            }
+            else -> log("${account.username}: ${message.toString().take(300)}")
         }
     }
 
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun loadParticipants() {
+        val room = roomInput.text.toString().trim()
+        if (room.isBlank()) { toast("Masukkan nama room."); return }
+        val ready = accounts.filter { it.connected && it.canRead }
+        if (ready.isEmpty()) { toast("Tidak ada akun online dengan izin rooms.read."); return }
+        ready.forEach { account ->
+            if (room in account.joinedRooms) sendParticipants(account, room)
+            else if (account.canJoin) send(account, JSONObject().put("type", "room.join").put("room", room))
+            else log("${account.username}: perlu izin rooms.join untuk masuk room terlebih dahulu.")
+        }
+    }
+
+    private fun sendParticipants(account: Account, room: String) {
+        send(account, JSONObject().put("type", "room.participants").put("room", room))
+    }
+
+    private fun chooseKickAccount() {
+        val room = roomInput.text.toString().trim()
+        val target = targetInput.text.toString().trim()
+        if (room.isBlank() || target.isBlank()) { toast("Isi nama room dan username target."); return }
+        val eligible = accounts.filter { it.connected && it.canKick }
+        if (eligible.isEmpty()) { toast("Tidak ada akun online dengan izin rooms.kick."); return }
+        val names = eligible.map { it.username }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Pilih akun moderator")
+            .setItems(names) { _, which ->
+                val selected = eligible[which]
+                AlertDialog.Builder(this)
+                    .setTitle("Konfirmasi vote-kick")
+                    .setMessage("Kirim satu vote-kick untuk @$target di room $room menggunakan ${selected.username}?")
+                    .setNegativeButton("BATAL", null)
+                    .setPositiveButton("KIRIM VOTE") { _, _ ->
+                        send(selected, JSONObject().put("type", "room.kick")
+                            .put("room", room).put("target_username", target))
+                    }.show()
+            }.setNegativeButton("BATAL", null).show()
+    }
+
+    private fun send(account: Account, data: JSONObject) {
+        if (!account.connected || account.socket == null) { toast("${account.username} belum online."); return }
+        when (data.optString("type")) {
+            "room.join" -> if (!account.canJoin) { toast("Izin rooms.join tidak tersedia."); return }
+            "room.participants" -> if (!account.canRead) { toast("Izin rooms.read tidak tersedia."); return }
+            "room.kick" -> if (!account.canKick) { toast("Izin rooms.kick tidak tersedia."); return }
+        }
+        val sent = account.socket?.send(data.toString()) ?: false
+        if (sent) log("${account.username}: mengirim ${data.optString("type")}. ")
+        else log("${account.username}: pesan gagal dikirim.")
+    }
+
+    private fun pingLoop(account: Account) {
+        ui.postDelayed({
+            if (account.connected && account.socket != null && !account.manualClose) {
+                account.socket?.send(JSONObject().put("type", "ping").toString())
+                pingLoop(account)
+            }
+        }, 40_000)
+    }
+
+    private fun scheduleReconnect(account: Account) {
+        if (account.manualClose || account.retryCount >= 5) return
+        val delay = (5L shl account.retryCount.coerceAtMost(4)) * 1000L
+        account.retryCount++
+        setStatus(account, "● COBA ULANG ${delay / 1000}s", orange)
+        ui.postDelayed({ if (!account.manualClose && !account.connected) openSocket(account) }, delay)
+    }
+
+    private fun setStatus(account: Account, value: String, color: Int) {
+        account.statusView?.text = value
+        account.statusView?.setTextColor(color)
+    }
+
+    private fun refreshCounts() {
+        if (::accountCount.isInitialized) accountCount.text = "${accounts.size} / 10 akun"
+        if (::connectionCount.isInitialized) connectionCount.text = "Terhubung: ${accounts.count { it.connected }}"
+    }
+
+    private fun log(message: String) {
+        if (!::activityLog.isInitialized) return
+        activityLog.text = (activityLog.text.toString() + "\n• " + message).takeLast(2500)
+    }
+
+    private fun basePage() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(24), dp(24), dp(24), dp(24))
+        setBackgroundColor(bg)
+    }
+
+    private fun wrap(view: View) = ScrollView(this).apply {
+        setBackgroundColor(bg)
+        addView(view)
+    }
+
+    private fun label(value: String, size: Int, color: Int, bold: Boolean = false, gravityValue: Int = Gravity.START) =
+        TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            gravity = gravityValue
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(8), 0, dp(8))
+        }
+
+    private fun edit(hintValue: String, secret: Boolean) = EditText(this).apply {
+        hint = hintValue
+        textSize = 16f
+        setTextColor(white)
+        setHintTextColor(Color.GRAY)
+        singleLine = true
+        if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        setPadding(dp(6), dp(8), dp(6), dp(8))
+    }
+
+    private fun button(value: String, action: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        textSize = 14f
+        setOnClickListener { action() }
+    }
+
+    private fun smallButton(value: String, action: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        textSize = 10f
+        setOnClickListener { action() }
+    }
+
+    private fun space(height: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(height))
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    override fun onDestroy() {
+        accounts.forEach {
+            it.manualClose = true
+            it.socket?.close(1000, "app closed")
+        }
+        super.onDestroy()
     }
 }
