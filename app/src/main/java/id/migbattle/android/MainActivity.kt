@@ -530,7 +530,6 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(8))
         }
 
-    private fun edit(hintValue: String, secret: Boolean) = EditText(this).apply {
     
 private fun edit(hintValue: String, secret: Boolean) = EditText(this).apply {
     hint = hintValue
