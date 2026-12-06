@@ -531,14 +531,17 @@ class MainActivity : Activity() {
         }
 
     private fun edit(hintValue: String, secret: Boolean) = EditText(this).apply {
-        hint = hintValue
-        textSize = 16f
-        setTextColor(white)
-        setHintTextColor(Color.GRAY)
-        singleLine = true
-        if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        setPadding(dp(6), dp(8), dp(6), dp(8))
-    }
+    
+private fun edit(hintValue: String, secret: Boolean) = EditText(this).apply {
+    hint = hintValue
+    textSize = 16f
+    setTextColor(white)
+    setHintTextColor(Color.GRAY)
+    setSingleLine(true)
+    if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+    setPadding(dp(6), dp(8), dp(6), dp(8))
+}
+
 
     private fun button(value: String, action: () -> Unit) = Button(this).apply {
         text = value
