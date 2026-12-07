@@ -449,4 +449,123 @@ class MainActivity : Activity() {
         if (room.isBlank() || target.isBlank()) { toast("Isi nama room dan username target."); return }
         val eligible = accounts.filter { it.connected && it.canKick }
         if (eligible.isEmpty()) { toast("Tidak ada akun online dengan izin rooms.kick."); return }
-        val names = eligible.map { it.us
+        val names: Array<String> = eligible.map { account: Account -> account.username }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Pilih akun moderator")
+            .setItems(names) { _, which ->
+                val selected = eligible[which]
+                AlertDialog.Builder(this)
+                    .setTitle("Konfirmasi vote-kick")
+                    .setMessage("Kirim satu vote-kick untuk @$target di room $room menggunakan ${selected.username}?")
+                    .setNegativeButton("BATAL", null)
+                    .setPositiveButton("KIRIM VOTE") { _, _ ->
+                        send(selected, JSONObject().put("type", "room.kick")
+                            .put("room", room).put("target_username", target))
+                    }.show()
+            }.setNegativeButton("BATAL", null).show()
+    }
+
+    private fun send(account: Account, data: JSONObject) {
+        if (!account.connected || account.socket == null) { toast("${account.username} belum online."); return }
+        when (data.optString("type")) {
+            "room.join" -> if (!account.canJoin) { toast("Izin rooms.join tidak tersedia."); return }
+            "room.participants" -> if (!account.canRead) { toast("Izin rooms.read tidak tersedia."); return }
+            "room.kick" -> if (!account.canKick) { toast("Izin rooms.kick tidak tersedia."); return }
+        }
+        val sent = account.socket?.send(data.toString()) ?: false
+        if (sent) log("${account.username}: mengirim ${data.optString("type")}. ")
+        else log("${account.username}: pesan gagal dikirim.")
+    }
+
+    private fun pingLoop(account: Account) {
+        ui.postDelayed({
+            if (account.connected && account.socket != null && !account.manualClose) {
+                account.socket?.send(JSONObject().put("type", "ping").toString())
+                pingLoop(account)
+            }
+        }, 40_000)
+    }
+
+    private fun scheduleReconnect(account: Account) {
+        if (account.manualClose || account.retryCount >= 5) return
+        val delay = (5L shl account.retryCount.coerceAtMost(4)) * 1000L
+        account.retryCount++
+        setStatus(account, "鈼� COBA ULANG ${delay / 1000}s", orange)
+        ui.postDelayed({ if (!account.manualClose && !account.connected) openSocket(account) }, delay)
+    }
+
+    private fun setStatus(account: Account, value: String, color: Int) {
+        account.statusView?.text = value
+        account.statusView?.setTextColor(color)
+    }
+
+    private fun refreshCounts() {
+        if (::accountCount.isInitialized) accountCount.text = "${accounts.size} / 10 akun"
+        if (::connectionCount.isInitialized) connectionCount.text = "Terhubung: ${accounts.count { it.connected }}"
+    }
+
+    private fun log(message: String) {
+        if (!::activityLog.isInitialized) return
+        activityLog.text = (activityLog.text.toString() + "\n鈥� " + message).takeLast(2500)
+    }
+
+    private fun basePage() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(24), dp(24), dp(24), dp(24))
+        setBackgroundColor(bg)
+    }
+
+    private fun wrap(view: View) = ScrollView(this).apply {
+        setBackgroundColor(bg)
+        addView(view)
+    }
+
+    private fun label(value: String, size: Int, color: Int, bold: Boolean = false, gravityValue: Int = Gravity.START) =
+        TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            gravity = gravityValue
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(8), 0, dp(8))
+        }
+
+    private fun edit(hintValue: String, secret: Boolean) = EditText(this).apply {
+        hint = hintValue
+        textSize = 16f
+        setTextColor(white)
+        setHintTextColor(Color.GRAY)
+        setSingleLine(true)
+        if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        setPadding(dp(6), dp(8), dp(6), dp(8))
+    }
+
+    private fun button(value: String, action: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        textSize = 14f
+        setOnClickListener { action() }
+    }
+
+    private fun smallButton(value: String, action: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        textSize = 10f
+        setOnClickListener { action() }
+    }
+
+    private fun space(height: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(height))
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    override fun onDestroy() {
+        accounts.forEach {
+            it.manualClose = true
+            it.socket?.close(1000, "app closed")
+        }
+        super.onDestroy()
+    }
+}
