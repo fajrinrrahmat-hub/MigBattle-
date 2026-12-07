@@ -206,7 +206,7 @@ class MainActivity : Activity() {
         val page = basePage()
         page.gravity = Gravity.TOP
         page.addView(label("MIGBATTLE", 28, white, false, Gravity.CENTER))
-        page.addView(label("Mig33 Reborn • Multi ID (maks. 10 akun)", 15, gray, false, Gravity.CENTER))
+        page.addView(label("Mig33 Reborn 鈥� Multi ID (maks. 10 akun)", 15, gray, false, Gravity.CENTER))
 
         roomInput = edit("Nama room", false)
         targetInput = edit("Username target", false)
@@ -239,10 +239,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), 0)
         }
-        val username = EditText(this).apply { hint = "Username MigReborn"; singleLine = true }
+        val username = EditText(this).apply { hint = "Username MigReborn"; setSingleLine(true) }
         val password = EditText(this).apply {
             hint = "Password akun MigReborn"
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         form.addView(username)
@@ -282,8 +282,8 @@ class MainActivity : Activity() {
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 setBackgroundColor(Color.rgb(29, 25, 48))
             }
-            row.addView(label("ID ${index + 1} • ${account.username}", 14, white, true))
-            val status = label(if (account.connected) "● ONLINE" else "● BELUM TERHUBUNG", 12, if (account.connected) green else orange)
+            row.addView(label("ID ${index + 1} 鈥� ${account.username}", 14, white, true))
+            val status = label(if (account.connected) "鈼� ONLINE" else "鈼� BELUM TERHUBUNG", 12, if (account.connected) green else orange)
             account.statusView = status
             row.addView(status)
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -297,7 +297,7 @@ class MainActivity : Activity() {
                 account.socket?.close(1000, "manual disconnect")
                 account.socket = null
                 account.connected = false
-                setStatus(account, "● DIPUTUS", orange)
+                setStatus(account, "鈼� DIPUTUS", orange)
                 refreshCounts()
             }, LinearLayout.LayoutParams(0, dp(42), 1f))
             actions.addView(smallButton("HAPUS") { removeAccount(account) }, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -337,11 +337,11 @@ class MainActivity : Activity() {
 
     private fun openSocket(account: Account) {
         if (account.socket != null && account.connected) return
-        setStatus(account, "● MENGHUBUNGKAN…", orange)
+        setStatus(account, "鈼� MENGHUBUNGKAN鈥�", orange)
         val request = Request.Builder().url("wss://developer.mig33.id/developer/ws").build()
         account.socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                ui.post { setStatus(account, "● SOCKET TERBUKA • MENUNGGU LOGIN", orange) }
+                ui.post { setStatus(account, "鈼� SOCKET TERBUKA 鈥� MENUNGGU LOGIN", orange) }
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
                 ui.post { handleServerMessage(account, webSocket, text) }
@@ -350,7 +350,7 @@ class MainActivity : Activity() {
                 ui.post {
                     account.connected = false
                     account.socket = null
-                    setStatus(account, "● GAGAL: ${t.message ?: "koneksi"}", orange)
+                    setStatus(account, "鈼� GAGAL: ${t.message ?: "koneksi"}", orange)
                     refreshCounts()
                     log("${account.username}: koneksi gagal.")
                     scheduleReconnect(account)
@@ -360,7 +360,7 @@ class MainActivity : Activity() {
                 ui.post {
                     account.connected = false
                     account.socket = null
-                    setStatus(account, "● TERPUTUS", orange)
+                    setStatus(account, "鈼� TERPUTUS", orange)
                     refreshCounts()
                     if (!account.manualClose) scheduleReconnect(account)
                 }
@@ -378,7 +378,7 @@ class MainActivity : Activity() {
                 ws.send(JSONObject().put("type", "developer.login")
                     .put("username", account.username)
                     .put("password", account.password).toString())
-                setStatus(account, "● AUTENTIKASI…", orange)
+                setStatus(account, "鈼� AUTENTIKASI鈥�", orange)
             }
             "session.ready" -> {
                 account.connected = true
@@ -389,7 +389,7 @@ class MainActivity : Activity() {
                 account.canRead = "rooms.read" in set
                 account.canJoin = "rooms.join" in set
                 account.canKick = "rooms.kick" in set
-                setStatus(account, "● ONLINE", green)
+                setStatus(account, "鈼� ONLINE", green)
                 refreshCounts()
                 log("${account.username}: login berhasil. Izin: ${set.joinToString().ifBlank { "tidak ada" }}")
                 pingLoop(account)
@@ -397,7 +397,7 @@ class MainActivity : Activity() {
             "session.replaced" -> {
                 account.connected = false
                 account.manualClose = true
-                setStatus(account, "● SESI DIGANTI DI PERANGKAT LAIN", orange)
+                setStatus(account, "鈼� SESI DIGANTI DI PERANGKAT LAIN", orange)
                 refreshCounts()
                 log("${account.username}: sesi diganti oleh koneksi lain.")
             }
@@ -419,7 +419,7 @@ class MainActivity : Activity() {
                     account.manualClose = true
                     account.connected = false
                     account.socket?.close(1000, "invalid credentials")
-                    setStatus(account, "● LOGIN DITOLAK • PERIKSA PASSWORD", orange)
+                    setStatus(account, "鈼� LOGIN DITOLAK 鈥� PERIKSA PASSWORD", orange)
                     refreshCounts()
                 }
             }
@@ -449,125 +449,4 @@ class MainActivity : Activity() {
         if (room.isBlank() || target.isBlank()) { toast("Isi nama room dan username target."); return }
         val eligible = accounts.filter { it.connected && it.canKick }
         if (eligible.isEmpty()) { toast("Tidak ada akun online dengan izin rooms.kick."); return }
-        val names = eligible.map { it.username }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Pilih akun moderator")
-            .setItems(names) { _, which ->
-                val selected = eligible[which]
-                AlertDialog.Builder(this)
-                    .setTitle("Konfirmasi vote-kick")
-                    .setMessage("Kirim satu vote-kick untuk @$target di room $room menggunakan ${selected.username}?")
-                    .setNegativeButton("BATAL", null)
-                    .setPositiveButton("KIRIM VOTE") { _, _ ->
-                        send(selected, JSONObject().put("type", "room.kick")
-                            .put("room", room).put("target_username", target))
-                    }.show()
-            }.setNegativeButton("BATAL", null).show()
-    }
-
-    private fun send(account: Account, data: JSONObject) {
-        if (!account.connected || account.socket == null) { toast("${account.username} belum online."); return }
-        when (data.optString("type")) {
-            "room.join" -> if (!account.canJoin) { toast("Izin rooms.join tidak tersedia."); return }
-            "room.participants" -> if (!account.canRead) { toast("Izin rooms.read tidak tersedia."); return }
-            "room.kick" -> if (!account.canKick) { toast("Izin rooms.kick tidak tersedia."); return }
-        }
-        val sent = account.socket?.send(data.toString()) ?: false
-        if (sent) log("${account.username}: mengirim ${data.optString("type")}. ")
-        else log("${account.username}: pesan gagal dikirim.")
-    }
-
-    private fun pingLoop(account: Account) {
-        ui.postDelayed({
-            if (account.connected && account.socket != null && !account.manualClose) {
-                account.socket?.send(JSONObject().put("type", "ping").toString())
-                pingLoop(account)
-            }
-        }, 40_000)
-    }
-
-    private fun scheduleReconnect(account: Account) {
-        if (account.manualClose || account.retryCount >= 5) return
-        val delay = (5L shl account.retryCount.coerceAtMost(4)) * 1000L
-        account.retryCount++
-        setStatus(account, "● COBA ULANG ${delay / 1000}s", orange)
-        ui.postDelayed({ if (!account.manualClose && !account.connected) openSocket(account) }, delay)
-    }
-
-    private fun setStatus(account: Account, value: String, color: Int) {
-        account.statusView?.text = value
-        account.statusView?.setTextColor(color)
-    }
-
-    private fun refreshCounts() {
-        if (::accountCount.isInitialized) accountCount.text = "${accounts.size} / 10 akun"
-        if (::connectionCount.isInitialized) connectionCount.text = "Terhubung: ${accounts.count { it.connected }}"
-    }
-
-    private fun log(message: String) {
-        if (!::activityLog.isInitialized) return
-        activityLog.text = (activityLog.text.toString() + "\n• " + message).takeLast(2500)
-    }
-
-    private fun basePage() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(24), dp(24), dp(24), dp(24))
-        setBackgroundColor(bg)
-    }
-
-    private fun wrap(view: View) = ScrollView(this).apply {
-        setBackgroundColor(bg)
-        addView(view)
-    }
-
-    private fun label(value: String, size: Int, color: Int, bold: Boolean = false, gravityValue: Int = Gravity.START) =
-        TextView(this).apply {
-            text = value
-            textSize = size.toFloat()
-            setTextColor(color)
-            gravity = gravityValue
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(8), 0, dp(8))
-        }
-
-    
-private fun edit(hintValue: String, secret: Boolean) = EditText(this).apply {
-    hint = hintValue
-    textSize = 16f
-    setTextColor(white)
-    setHintTextColor(Color.GRAY)
-    setSingleLine(true)
-    if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-    setPadding(dp(6), dp(8), dp(6), dp(8))
-}
-
-
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
-        isAllCaps = false
-        textSize = 14f
-        setOnClickListener { action() }
-    }
-
-    private fun smallButton(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
-        isAllCaps = false
-        textSize = 10f
-        setOnClickListener { action() }
-    }
-
-    private fun space(height: Int) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(height))
-    }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-
-    override fun onDestroy() {
-        accounts.forEach {
-            it.manualClose = true
-            it.socket?.close(1000, "app closed")
-        }
-        super.onDestroy()
-    }
-}
+        val names = eligible.map { it.us
