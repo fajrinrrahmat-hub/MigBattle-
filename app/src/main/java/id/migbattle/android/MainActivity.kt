@@ -1,4 +1,4 @@
-package id.migbattle.android
+9package id.migbattle.android
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -59,7 +59,8 @@ class MainActivity : Activity() {
         var retryCount = 0
         var canRead = false
         var canJoin = false
-        var canKick = false
+var canLeave = false
+var canKick = false
         val joinedRooms = mutableSetOf<String>()
         var statusView: TextView? = null
     }
@@ -213,7 +214,13 @@ class MainActivity : Activity() {
         page.addView(roomInput)
         page.addView(targetInput)
         page.addView(button("TAMBAH AKUN") { showAddAccount() })
+page.addView(button("MASUK ROOM") {
+    joinRoom()
+})
 
+page.addView(button("KELUAR ROOM") {
+    leaveRoom()
+})
         page.addView(label("Daftar akun", 15, gray))
         accountCount = label("0 / 10 akun", 12, gray)
         page.addView(accountCount)
@@ -388,7 +395,8 @@ class MainActivity : Activity() {
                 val set = (0 until permissions.length()).map { permissions.optString(it) }.toSet()
                 account.canRead = "rooms.read" in set
                 account.canJoin = "rooms.join" in set
-                account.canKick = "rooms.kick" in set
+account.canLeave = "rooms.leave" in set
+account.canKick = "rooms.kick" in set
                 setStatus(account, "鈼� ONLINE", green)
                 refreshCounts()
                 log("${account.username}: login berhasil. Izin: ${set.joinToString().ifBlank { "tidak ada" }}")
@@ -401,15 +409,33 @@ class MainActivity : Activity() {
                 refreshCounts()
                 log("${account.username}: sesi diganti oleh koneksi lain.")
             }
-            "room.join.result" -> {
-                val room = message.optJSONObject("data")?.optString("room")
-                    ?: roomInput.text.toString().trim()
-                if (room.isNotBlank()) {
-                    account.joinedRooms.add(room)
-                    log("${account.username}: berhasil memproses join room $room.")
-                    sendParticipants(account, room)
-                }
-            }
+            ""room.join.result" -> {
+    val room = message.optJSONObject("data")
+        ?.optString("room")
+        ?.takeIf { it.isNotBlank() }
+        ?: roomInput.text.toString().trim()
+
+    if (room.isNotBlank()) {
+        account.joinedRooms.add(room)
+
+        log("${account.username}: BERHASIL MASUK ROOM $room")
+
+        sendParticipants(account, room)
+    }
+}
+
+"room.leave.result" -> {
+    val room = message.optJSONObject("data")
+        ?.optString("room")
+        ?.takeIf { it.isNotBlank() }
+        ?: roomInput.text.toString().trim()
+
+    if (room.isNotBlank()) {
+        account.joinedRooms.remove(room)
+
+        log("${account.username}: BERHASIL KELUAR ROOM $room")
+    }
+}
             "room.participants.result" -> log("${account.username}: hasil peserta: ${message.toString().take(900)}")
             "room.kick.queued" -> log("${account.username}: vote-kick masuk antrean. ${message.toString().take(250)}")
             "error" -> {
@@ -426,7 +452,65 @@ class MainActivity : Activity() {
             else -> log("${account.username}: ${message.toString().take(300)}")
         }
     }
+private fun joinRoom() {
+    val room = roomInput.text.toString().trim()
 
+    if (room.isBlank()) {
+        toast("Masukkan nama room.")
+        return
+    }
+
+    val ready = accounts.filter {
+        it.connected && it.canJoin
+    }
+
+    if (ready.isEmpty()) {
+        toast("Tidak ada akun dengan izin rooms.join.")
+        return
+    }
+
+    ready.forEach { account ->
+        send(
+            account,
+            JSONObject()
+                .put("type", "room.join")
+                .put("room", room)
+        )
+    }
+
+    log("Perintah masuk room $room dikirim.")
+}
+
+private fun leaveRoom() {
+    val room = roomInput.text.toString().trim()
+
+    if (room.isBlank()) {
+        toast("Masukkan nama room.")
+        return
+    }
+
+    val ready = accounts.filter {
+        it.connected &&
+        it.canLeave &&
+        room in it.joinedRooms
+    }
+
+    if (ready.isEmpty()) {
+        toast("Tidak ada akun yang sudah masuk room dan memiliki izin rooms.leave.")
+        return
+    }
+
+    ready.forEach { account ->
+        send(
+            account,
+            JSONObject()
+                .put("type", "room.leave")
+                .put("room", room)
+        )
+    }
+
+    log("Perintah keluar room $room dikirim.")
+}
     private fun loadParticipants() {
         val room = roomInput.text.toString().trim()
         if (room.isBlank()) { toast("Masukkan nama room."); return }
