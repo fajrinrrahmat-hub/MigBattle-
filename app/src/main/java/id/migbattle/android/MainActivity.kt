@@ -388,6 +388,8 @@ class MainActivity : Activity() {
                 account.retryCount = 0
                 val developer = message.optJSONObject("data")?.optJSONObject("developer")
                 val permissions = developer?.optJSONArray("permissions") ?: JSONArray()
+                log("DEBUG PERMISSION: ${permissions}")
+log("DEBUG DEVELOPER: ${developer ?: "DATA DEVELOPER TIDAK ADA"}")
                 val set = (0 until permissions.length()).map { permissions.optString(it) }.toSet()
                 account.canRead = "rooms.read" in set
                 account.canJoin = "rooms.join" in set
