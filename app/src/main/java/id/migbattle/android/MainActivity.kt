@@ -465,22 +465,7 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(bg)
     }
-accountsCard.addView(
-    accentButton("+ ADD IDENTITY") {
-        showAddAccount()
-    }
-)
-accountsCard.addView(
-    secondaryButton("SAVE ALL TO TXT") {
-        saveAllAccountsToTxt()
-    }
-)
 
-accountsCard.addView(
-    secondaryButton("LOAD ALL FROM FILE") {
-        loadAllAccountsFromTxt()
-    }
-)
     val header = panel()
     header.addView(label("MIGBATTLE", 28, cyan, true))
     header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
@@ -618,6 +603,22 @@ accountsCard.addView(
             showAddAccount()
         }
     )
+    accountsCard.addView(
+    accentButton("+ ADD IDENTITY") {
+        showAddAccount()
+    }
+)
+accountsCard.addView(
+    secondaryButton("SAVE ALL TO TXT") {
+        saveAllAccountsToTxt()
+    }
+)
+
+accountsCard.addView(
+    secondaryButton("LOAD ALL FROM FILE") {
+        loadAllAccountsFromTxt()
+    }
+)
 
     accountList = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
