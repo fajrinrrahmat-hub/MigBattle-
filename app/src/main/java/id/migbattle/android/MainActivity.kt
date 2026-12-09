@@ -707,6 +707,8 @@ class MainActivity : Activity() {
     }
 
     private fun handleServerMessage(
+    
+    private fun handleServerMessage(
         account: Account,
         ws: WebSocket,
         raw: String
@@ -747,9 +749,173 @@ class MainActivity : Activity() {
                 val permissions = developer
                     ?.optJSONArray("permissions") ?: JSONArray()
 
-                log("DEBUG PERMISSION: $permissions")
-                log("DEBUG DEVELOPER: ${developer ?: "DATA DEVELOPER TIDAK ADA"}")
-                    private fun leaveRoom() {
+                val permissionSet = (0 until permissions.length())
+                    .map { permissions.optString(it) }
+                    .toSet()
+
+                account.canRead = "rooms.read" in permissionSet
+                account.canJoin = "rooms.join" in permissionSet
+                account.canLeave = "rooms.leave" in permissionSet
+                account.canKick = "rooms.kick" in permissionSet
+
+                setStatus(account, "ONLINE", green)
+                refreshCounts()
+
+                log(
+                    "${account.username}: login berhasil. Izin: " +
+                        permissionSet.joinToString().ifBlank { "tidak ada" }
+                )
+
+                pingLoop(account, ws)
+            }
+
+            "session.replaced" -> {
+                account.connected = false
+                account.manualClose = true
+
+                setStatus(account, "SESI DIGANTI DI PERANGKAT LAIN", orange)
+                refreshCounts()
+
+                log("${account.username}: sesi diganti oleh koneksi lain.")
+            }
+
+            "room.join.result" -> {
+                val data = message.optJSONObject("data")
+                val responseRoom = data?.optString("room")
+                    ?.takeIf { it.isNotBlank() }
+
+                val room = responseRoom ?: account.pendingJoinRoom
+                account.pendingJoinRoom = null
+
+                if (room != null) {
+                    account.joinedRooms.add(room)
+                    log("${account.username}: BERHASIL ENTER ROOM $room")
+                    sendParticipants(account, room)
+                } else {
+                    log("${account.username}: respons JOIN tanpa nama room.")
+                }
+            }
+
+            "room.leave.result" -> {
+                val data = message.optJSONObject("data")
+                val responseRoom = data?.optString("room")
+                    ?.takeIf { it.isNotBlank() }
+
+                val room = responseRoom ?: account.pendingLeaveRoom
+                account.pendingLeaveRoom = null
+
+                if (room != null) {
+                    account.joinedRooms.remove(room)
+                    log("${account.username}: BERHASIL LEAVE ROOM $room")
+                } else {
+                    log("${account.username}: respons LEAVE tanpa nama room.")
+                }
+            }
+
+            "room.participants.result" -> {
+                log(
+                    "${account.username}: HASIL PESERTA: " +
+                        message.toString().take(900)
+                )
+            }
+
+            "room.kick.queued" -> {
+                log(
+                    "${account.username}: VOTE-KICK MASUK ANTREAN. " +
+                        message.toString().take(250)
+                )
+            }
+
+            "error" -> {
+                val data = message.optJSONObject("data")
+                val error = data?.optString("error") ?: "unknown_error"
+                val description = data?.optString("message")
+                    ?: message.toString()
+
+                val pendingRoom = account.pendingJoinRoom
+
+                if (pendingRoom != null) {
+                    account.pendingJoinRoom = null
+                    log(
+                        "${account.username}: JOIN ROOM '$pendingRoom' DITOLAK SERVER. " +
+                            "Kode: $error - $description"
+                    )
+                } else {
+                    log(
+                        "${account.username}: SERVER ERROR: $error - $description"
+                    )
+                }
+
+                val pendingLeave = account.pendingLeaveRoom
+
+                if (pendingLeave != null) {
+                    account.pendingLeaveRoom = null
+                    log("${account.username}: LEAVE '$pendingLeave' ditolak server.")
+                }
+            }
+
+            else -> {
+                log(
+                    "${account.username}: SERVER MESSAGE: " +
+                        message.toString().take(300)
+                )
+            }
+        }
+    }
+
+    private fun requestJoin(account: Account, room: String): Boolean {
+        if (!account.connected || account.socket == null) {
+            log("${account.username}: koneksi tidak aktif.")
+            return false
+        }
+
+        if (!account.canJoin) {
+            log("${account.username}: izin rooms.join tidak tersedia.")
+            return false
+        }
+
+        if (room in account.joinedRooms) {
+            log("${account.username}: sudah berada di room '$room'.")
+            return false
+        }
+
+        if (account.pendingJoinRoom != null) {
+            log(
+                "${account.username}: JOIN '${account.pendingJoinRoom}' " +
+                    "masih menunggu respons server."
+            )
+            return false
+        }
+
+        val ws = account.socket ?: return false
+
+        val request = JSONObject()
+            .put("type", "room.join")
+            .put("room", room)
+
+        if (!ws.send(request.toString())) {
+            log("${account.username}: pengiriman JOIN '$room' gagal.")
+            return false
+        }
+
+        account.pendingJoinRoom = room
+
+        log("${account.username}: JOIN '$room' dikirim. Menunggu respons server.")
+
+        ui.postDelayed({
+            if (account.pendingJoinRoom == room) {
+                account.pendingJoinRoom = null
+                log(
+                    "${account.username}: tidak ada respons JOIN '$room' " +
+                        "selama 15 detik. Silakan coba lagi."
+                )
+            }
+        }, 15000)
+
+        return true
+    }
+
+    private fun enterRoom() {
         val room = roomInput.text.toString().trim()
 
         if (room.isBlank()) {
@@ -757,26 +923,43 @@ class MainActivity : Activity() {
             return
         }
 
+        if (accounts.isEmpty()) {
+            toast("Belum ada akun.")
+            return
+        }
+
         var sent = 0
 
         accounts.forEach { account ->
-            if (!account.connected || account.socket == null) return@forEach
-
-            if (!account.canLeave) {
-                log("${account.username}: izin rooms.leave tidak tersedia.")
-                return@forEach
+            if (requestJoin(account, room)) {
+                sent++
             }
+        }
 
-            if (room !in account.joinedRooms) {
-                log("${account.username}: belum tercatat berada di '$room'.")
-                return@forEach
-            }
+        log("Total permintaan JOIN terkirim: $sent")
+    }
 
-            if (account.pendingLeaveRoom != null) {
-                log("${account.username}: permintaan LEAVE masih menunggu.")
-                return@forEach
-            }
+    private fun leaveRoom() {
+        val room = roomInput.text.toString().trim()
 
+        if (room.isBlank()) {
+            toast("Masukkan nama room.")
+            return
+        }
+
+        val ready = accounts.filter {
+            it.connected &&
+                it.canLeave &&
+                room in it.joinedRooms &&
+                it.pendingLeaveRoom == null
+        }
+
+        if (ready.isEmpty()) {
+            toast("Tidak ada akun yang berada di room dan memiliki izin rooms.leave.")
+            return
+        }
+
+        ready.forEach { account ->
             val ws = account.socket ?: return@forEach
 
             val request = JSONObject()
@@ -785,22 +968,14 @@ class MainActivity : Activity() {
 
             if (ws.send(request.toString())) {
                 account.pendingLeaveRoom = room
-                sent++
-
-                log("${account.username}: LEAVE '$room' dikirim.")
-
-                ui.postDelayed({
-                    if (account.pendingLeaveRoom == room) {
-                        account.pendingLeaveRoom = null
-                        log("${account.username}: respons LEAVE '$room' belum diterima.")
-                    }
-                }, 15000)
+                log("${account.username}: permintaan LEAVE '$room' dikirim.")
+            } else {
+                log("${account.username}: pengiriman LEAVE gagal.")
             }
         }
+    }
 
-        log("Total permintaan LEAVE terkirim: $sent")
-                    }
-                        private fun loadParticipants() {
+    private fun loadParticipants() {
         val room = roomInput.text.toString().trim()
 
         if (room.isBlank()) {
