@@ -847,14 +847,12 @@ page.addView(space(12))
                 }
             }
 
-            "room.participants.result" -> {
+            
+"room.participants.result" -> {
+    val data = message.optJSONObject("data")
 
     val responseRoom = message.optString("room")
-        .ifBlank {
-            message.optJSONObject("data")
-                ?.optString("room")
-                .orEmpty()
-        }
+        .ifBlank { data?.optString("room").orEmpty() }
 
     if (
         participantRoom.isNotBlank() &&
@@ -863,7 +861,6 @@ page.addView(space(12))
             responseRoom.equals(participantRoom, true)
         )
     ) {
-
         val names = extractParticipantNames(message)
 
         names.forEach { name ->
@@ -872,10 +869,11 @@ page.addView(space(12))
 
         log(
             "${account.username}: hasil peserta diterima, " +
-                "${names.size} nama terbaca."
+                "${names.size} username terbaca."
         )
     }
 }
+
             "room.kick.queued" -> {
                 log(
                     "${account.username}: VOTE-KICK MASUK ANTREAN. " +
@@ -911,14 +909,32 @@ page.addView(space(12))
                 }
             }
 
-            else -> {
-                log(
-                    "${account.username}: SERVER MESSAGE: " +
-                        message.toString().take(300)
-                )
+            
+else -> {
+    val data = message.optJSONObject("data")
+    val participants = data?.optJSONArray("participants")
+
+    if (participants != null) {
+        val names = extractParticipantNames(message)
+
+        if (participantRoom.isNotBlank()) {
+            names.forEach { name ->
+                addParticipant(name)
             }
         }
+
+        log(
+            "${account.username}: daftar peserta ditemukan, " +
+                "${names.size} username terbaca."
+        )
+    } else {
+        log(
+            "${account.username}: SERVER MESSAGE: " +
+                message.toString().take(300)
+        )
     }
+}
+
 
     private fun requestJoin(account: Account, room: String): Boolean {
         if (!account.connected || account.socket == null) {
