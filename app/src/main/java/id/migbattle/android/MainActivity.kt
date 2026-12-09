@@ -1,5 +1,6 @@
 package id.migbattle.android
-
+import android.content.Intent
+import android.net.Uri
 import android.app.Activity
 import android.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -31,19 +32,53 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 
 class MainActivity : AppCompatActivity() {
+    private fun saveAllAccountsToTxt() {
+    if (accounts.isEmpty()) {
+        toast("Belum ada akun untuk disimpan.")
+        return
+    }
 
-    // Tambahkan di sini
+    val array = JSONArray()
+
+    accounts.forEach { account ->
+        array.put(
+            JSONObject()
+                .put("username", account.username)
+                .put("password", account.password)
+        )
+    }
+
+    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "text/plain"
+        putExtra(
+            Intent.EXTRA_TITLE,
+            "MigBattle_Accounts.txt"
+        )
+    }
+
+    pendingAccountExport = array.toString()
+    startActivityForResult(intent, REQUEST_SAVE_ACCOUNTS)
+}
+
+private var pendingAccountExport: String? = null
+
+private fun loadAllAccountsFromTxt() {
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "text/plain"
+    }
+
+    startActivityForResult(intent, REQUEST_LOAD_ACCOUNTS)
+}
+private val REQUEST_SAVE_ACCOUNTS = 7101
+private val REQUEST_LOAD_ACCOUNTS = 7102
     private var loginBatchRunner: LoginBatchRunner? = null
     private lateinit var loginBatchStatus: TextView
-
-    // Kode MainActivity lainnya tetap dipertahankan
     private lateinit var timerStatus: TextView
 
 private var battleTimerSeconds = 60
 private var battleTimerRunnable: Runnable? = null
-
-
-
 private var connectionCheckRunning = false
 
 private fun showLoginBatchDialog() {
@@ -430,7 +465,22 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(bg)
     }
+accountsCard.addView(
+    accentButton("+ ADD IDENTITY") {
+        showAddAccount()
+    }
+)
+accountsCard.addView(
+    secondaryButton("SAVE ALL TO TXT") {
+        saveAllAccountsToTxt()
+    }
+)
 
+accountsCard.addView(
+    secondaryButton("LOAD ALL FROM FILE") {
+        loadAllAccountsFromTxt()
+    }
+)
     val header = panel()
     header.addView(label("MIGBATTLE", 28, cyan, true))
     header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
@@ -892,47 +942,95 @@ private fun startBattleTimer() {
 
 
         private fun showAddAccount() {
-        if (accounts.size >= 10) {
-            toast("Batas maksimal 10 akun.")
-            return
-        }
-
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), 0)
-        }
-
-        val username = EditText(this).apply {
-            hint = "Username MigReborn"
-            setSingleLine(true)
-        }
-
-        val password = EditText(this).apply {
-            hint = "Password akun MigReborn"
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-
-        form.addView(username)
-        form.addView(password)
-
-        AlertDialog.Builder(this)
-            .setTitle("Tambah akun ${accounts.size + 1}/10")
-            .setView(form)
-            .setNegativeButton("BATAL", null)
-            .setPositiveButton("SIMPAN & LOGIN") { _, _ ->
-                val u = username.text.toString().trim()
-                val p = password.text.toString()
-
-                if (u.isBlank() || p.isBlank()) {
-    toast("Username dan password wajib diisi.")
-} else {
-    addAccount(u, p, true, true)
-}
-            }
-            .show()
+    if (accounts.size >= 10) {
+        toast("Maksimal 10 akun sudah tercapai.")
+        return
     }
+
+    val form = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+    }
+
+    val usernameInputs = mutableListOf<EditText>()
+
+    for (i in 1..10) {
+        val input = EditText(this).apply {
+            hint = "USERNAME $i"
+            setSingleLine(true)
+            setTextColor(white)
+            setHintTextColor(Color.GRAY)
+        }
+
+        usernameInputs.add(input)
+
+        form.addView(label("AKUN $i", 12, cyan, true))
+        form.addView(input)
+    }
+
+    val passwordInput = EditText(this).apply {
+        hint = "PASSWORD BERSAMA"
+        setSingleLine(true)
+        setTextColor(white)
+        setHintTextColor(Color.GRAY)
+        inputType = InputType.TYPE_CLASS_TEXT or
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
+    }
+
+    form.addView(label("PASSWORD UNTUK SEMUA AKUN", 12, cyan, true))
+    form.addView(passwordInput)
+
+    AlertDialog.Builder(this)
+        .setTitle("MULTI IDENTITY")
+        .setView(ScrollView(this).apply {
+            addView(form)
+        })
+        .setNegativeButton("BATAL", null)
+        .setPositiveButton("TAMBAHKAN & LOGIN") { _, _ ->
+
+            val password = passwordInput.text.toString()
+
+            val usernames = usernameInputs
+                .map { it.text.toString().trim() }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+
+            if (usernames.isEmpty()) {
+                toast("Isi minimal satu username.")
+                return@setPositiveButton
+            }
+
+            if (password.isBlank()) {
+                toast("Password bersama wajib diisi.")
+                return@setPositiveButton
+            }
+
+            if (accounts.size + usernames.size > 10) {
+                toast("Jumlah akun melebihi batas 10.")
+                return@setPositiveButton
+            }
+
+            val existing = accounts.map { it.username.lowercase() }.toSet()
+            val newNames = usernames.filter { it.lowercase() !in existing }
+
+            if (newNames.isEmpty()) {
+                toast("Semua username sudah terdaftar.")
+                return@setPositiveButton
+            }
+
+            newNames.forEach { username ->
+                addAccount(username, password, false, true)
+            }
+
+            try {
+                saveAccounts()
+                toast("${newNames.size} akun berhasil disimpan.")
+            } catch (_: Exception) {
+                toast("Gagal menyimpan akun.")
+            }
+        }
+        .show()
+}
 
     private fun addAccount(
         username: String,
@@ -2044,7 +2142,101 @@ private fun secondaryButton(
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
+override fun onActivityResult(
+    requestCode: Int,
+    resultCode: Int,
+    data: Intent?
+) {
+    super.onActivityResult(requestCode, resultCode, data)
 
+    if (resultCode != Activity.RESULT_OK) return
+
+    val uri: Uri = data?.data ?: return
+
+    when (requestCode) {
+
+        REQUEST_SAVE_ACCOUNTS -> {
+            try {
+                val content = pendingAccountExport ?: return
+
+                contentResolver.openOutputStream(uri)?.use {
+                    it.write(content.toByteArray(Charsets.UTF_8))
+                } ?: throw Exception("File tidak dapat dibuka")
+
+                pendingAccountExport = null
+
+                toast("SAVE ALL berhasil.")
+                log("Semua akun diekspor ke file TXT.")
+
+            } catch (e: Exception) {
+                toast("Gagal menyimpan file: ${e.message}")
+            }
+        }
+
+        REQUEST_LOAD_ACCOUNTS -> {
+            try {
+                val content = contentResolver
+                    .openInputStream(uri)
+                    ?.bufferedReader()
+                    ?.use { it.readText() }
+                    ?: throw Exception("File tidak dapat dibaca")
+
+                val array = JSONArray(content)
+
+                var added = 0
+                var skipped = 0
+
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+
+                    val username = item
+                        .optString("username")
+                        .trim()
+
+                    val password = item
+                        .optString("password")
+
+                    if (
+                        username.isBlank() ||
+                        password.isBlank()
+                    ) {
+                        skipped++
+                        continue
+                    }
+
+                    val exists = accounts.any {
+                        it.username.equals(username, true)
+                    }
+
+                    if (exists || accounts.size >= 10) {
+                        skipped++
+                        continue
+                    }
+
+                    addAccount(
+                        username,
+                        password,
+                        false,
+                        true
+                    )
+
+                    added++
+                }
+
+                saveAccounts()
+
+                toast(
+                    "LOAD selesai: $added akun ditambahkan, $skipped dilewati."
+                )
+
+                log("LOAD TXT selesai. Akun ditambahkan: $added")
+
+            } catch (e: Exception) {
+                toast("Gagal membaca file: ${e.message}")
+            }
+        }
+    }
+}
     override fun onDestroy() {
         accounts.forEach {
             it.manualClose = true
