@@ -705,8 +705,6 @@ class MainActivity : Activity() {
 
         account.socket = newSocket
     }
-
-    private fun handleServerMessage(
     
     private fun handleServerMessage(
         account: Account,
