@@ -1,10 +1,10 @@
-
 package id.migbattle.android
 
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -50,11 +50,14 @@ class MainActivity : Activity() {
     private lateinit var accountCount: TextView
     private lateinit var connectionCount: TextView
 
-    private val bg = Color.rgb(15, 13, 30)
-    private val white = Color.WHITE
-    private val gray = Color.LTGRAY
-    private val green = Color.rgb(70, 205, 130)
-    private val orange = Color.rgb(255, 165, 65)
+    private val bg = Color.rgb(7, 11, 24)
+    private val white = Color.rgb(238, 246, 255)
+    private val gray = Color.rgb(180, 194, 213)
+    private val green = Color.rgb(74, 230, 164)
+    private val orange = Color.rgb(255, 176, 76)
+    private val cyan = Color.rgb(50, 220, 255)
+    private val muted = Color.rgb(125, 151, 178)
+    private val panelColor = Color.rgb(16, 27, 47)
 
     private class Account(
         val username: String,
@@ -72,7 +75,6 @@ class MainActivity : Activity() {
 
         val joinedRooms = mutableSetOf<String>()
 
-        // Mencegah JOIN berulang sebelum respons server diterima.
         var pendingJoinRoom: String? = null
         var pendingLeaveRoom: String? = null
 
@@ -96,7 +98,8 @@ class MainActivity : Activity() {
         val page = basePage()
         page.gravity = Gravity.CENTER
 
-        page.addView(label("MIGBATTLE", 30, white, true, Gravity.CENTER))
+        page.addView(label("MIGBATTLE", 30, cyan, true, Gravity.CENTER))
+        page.addView(label("CYBER CONTROL SYSTEM", 13, muted, true, Gravity.CENTER))
         page.addView(label("Buat password utama aplikasi", 16, gray, false, Gravity.CENTER))
 
         val first = edit("Password utama (minimal 8 karakter)", true)
@@ -105,7 +108,7 @@ class MainActivity : Activity() {
         page.addView(first)
         page.addView(second)
 
-        page.addView(button("BUAT PASSWORD & MASUK") {
+        page.addView(accentButton("BUAT PASSWORD & MASUK") {
             val a = first.text.toString()
             val b = second.text.toString()
 
@@ -140,13 +143,14 @@ class MainActivity : Activity() {
         val page = basePage()
         page.gravity = Gravity.CENTER
 
-        page.addView(label("MIGBATTLE", 30, white, true, Gravity.CENTER))
+        page.addView(label("MIGBATTLE", 30, cyan, true, Gravity.CENTER))
+        page.addView(label("CYBER CONTROL SYSTEM", 13, muted, true, Gravity.CENTER))
         page.addView(label("Masukkan password utama", 16, gray, false, Gravity.CENTER))
 
         val input = edit("Password utama", true)
         page.addView(input)
 
-        page.addView(button("BUKA MIGBATTLE") {
+        page.addView(accentButton("BUKA MIGBATTLE") {
             try {
                 val salt = Base64.decode(
                     prefs.getString("master_salt", ""),
@@ -301,54 +305,151 @@ class MainActivity : Activity() {
         showUnlock()
     }
 
+    // =============== CYBER PREMIUM DASHBOARD ===============
+
     private fun renderMain() {
         val page = basePage()
         page.gravity = Gravity.TOP
 
-        page.addView(label("MIGBATTLE", 28, white, false, Gravity.CENTER))
-        page.addView(
-            label("Mig33 Reborn - Multi ID (maks. 10 akun)", 15, gray, false, Gravity.CENTER)
+        val hero = panel()
+        hero.addView(label("MIGBATTLE", 30, cyan, true))
+        hero.addView(label("CYBER CONTROL  //  MIG33 REBORN", 11, muted, true))
+        hero.addView(label("Multi-account battle console", 14, white))
+        page.addView(hero)
+        page.addView(space(12))
+
+        val stats = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        val accountStat = panel()
+        accountCount = label("0 / 10", 20, cyan, true)
+        accountStat.addView(label("ACCOUNTS", 10, muted, true))
+        accountStat.addView(accountCount)
+
+        val onlineStat = panel()
+        connectionCount = label("ONLINE: 0", 18, green, true)
+        onlineStat.addView(label("CONNECTION", 10, muted, true))
+        onlineStat.addView(connectionCount)
+
+        stats.addView(
+            accountStat,
+            LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginEnd = dp(6)
+            }
         )
 
-        roomInput = edit("Nama room", false)
-        targetInput = edit("Username target", false)
+        stats.addView(
+            onlineStat,
+            LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(6)
+            }
+        )
 
-        page.addView(roomInput)
-        page.addView(targetInput)
+        page.addView(stats)
+        page.addView(space(12))
 
-        page.addView(button("TAMBAH AKUN") { showAddAccount() })
-        page.addView(button("ENTER ROOM") { enterRoom() })
-        page.addView(button("LEAVE ROOM") { leaveRoom() })
+        val roomCard = panel()
+        roomCard.addView(sectionTitle("01  /  ROOM CONTROL"))
 
-        page.addView(label("Daftar akun", 15, gray))
+        roomInput = edit("Masukkan nama room", false)
+        roomCard.addView(roomInput)
 
-        accountCount = label("0 / 10 akun", 12, gray)
-        page.addView(accountCount)
+        val roomActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        roomActions.addView(
+            accentButton("ENTER ROOM") { enterRoom() },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginEnd = dp(5)
+            }
+        )
+
+        roomActions.addView(
+            secondaryButton("LEAVE") { leaveRoom() },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(5)
+            }
+        )
+
+        roomCard.addView(roomActions)
+        roomCard.addView(
+            secondaryButton("LOAD PARTICIPANTS") {
+                loadParticipants()
+            }
+        )
+
+        page.addView(roomCard)
+        page.addView(space(12))
+
+        val accountsCard = panel()
+        accountsCard.addView(sectionTitle("02  /  MULTI ACCOUNT"))
+
+        accountsCard.addView(
+            accentButton("+  ADD ACCOUNT") {
+                showAddAccount()
+            }
+        )
 
         accountList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
 
-        page.addView(accountList)
+        accountsCard.addView(accountList)
 
-        page.addView(button("HUBUNGKAN KE SERVER") { connectAll() })
-        page.addView(button("MUAT PESERTA ROOM") { loadParticipants() })
-        page.addView(button("KIRIM VOTE-KICK") { chooseKickAccount() })
+        accountsCard.addView(
+            secondaryButton("CONNECT ALL ACCOUNTS") {
+                connectAll()
+            }
+        )
 
-        page.addView(label("Aktivitas", 15, gray))
+        page.addView(accountsCard)
+        page.addView(space(12))
 
-        activityLog = label("MigBattle siap dijalankan.", 13, gray)
-        page.addView(activityLog)
+        val kickCard = panel()
+        kickCard.addView(sectionTitle("03  /  KICK ENGINE"))
 
-        page.addView(button("KUNCI MIGBATTLE") { lockApp() })
+        targetInput = edit("Username target", false)
+        kickCard.addView(targetInput)
 
-        connectionCount = label("Terhubung: 0", 12, gray)
-        page.addView(connectionCount)
+        kickCard.addView(
+            accentButton("SEND VOTE-KICK") {
+                chooseKickAccount()
+            }
+        )
+
+        kickCard.addView(
+            label(
+                "Akun online dengan izin rooms.kick dan sudah berada di room akan dipilih otomatis.",
+                11,
+                muted
+            )
+        )
+
+        page.addView(kickCard)
+        page.addView(space(12))
+
+        val logCard = panel()
+        logCard.addView(sectionTitle("04  /  SYSTEM ACTIVITY"))
+
+        activityLog = label("MIGBATTLE siap dijalankan.", 12, gray)
+        activityLog.setBackgroundColor(Color.rgb(9, 15, 29))
+        activityLog.setPadding(dp(10), dp(10), dp(10), dp(10))
+
+        logCard.addView(activityLog)
+        page.addView(logCard)
+        page.addView(space(12))
+
+        page.addView(
+            secondaryButton("LOCK MIGBATTLE") {
+                lockApp()
+            }
+        )
 
         setContentView(wrap(page))
     }
-
-    private fun showAddAccount() {
+        private fun showAddAccount() {
         if (accounts.size >= 10) {
             toast("Batas maksimal 10 akun.")
             return
@@ -648,226 +749,34 @@ class MainActivity : Activity() {
 
                 log("DEBUG PERMISSION: $permissions")
                 log("DEBUG DEVELOPER: ${developer ?: "DATA DEVELOPER TIDAK ADA"}")
-
-                val permissionSet = (0 until permissions.length())
-                    .map { permissions.optString(it) }
-                    .toSet()
-
-                account.canRead = "rooms.read" in permissionSet
-                account.canJoin = "rooms.join" in permissionSet
-                account.canLeave = "rooms.leave" in permissionSet
-                account.canKick = "rooms.kick" in permissionSet
-
-                setStatus(account, "ONLINE", green)
-                refreshCounts()
-
-                log(
-                    "${account.username}: login berhasil. Izin: " +
-                        permissionSet.joinToString().ifBlank { "tidak ada" }
-                )
-
-                pingLoop(account, ws)
-            }
-
-            "session.replaced" -> {
-                account.connected = false
-                account.manualClose = true
-
-                setStatus(account, "SESI DIGANTI DI PERANGKAT LAIN", orange)
-                refreshCounts()
-
-                log("${account.username}: sesi diganti oleh koneksi lain.")
-            }
-
-            "room.join.result" -> {
-                val data = message.optJSONObject("data")
-
-                val responseRoom = data?.optString("room")
-                    ?.takeIf { it.isNotBlank() }
-
-                val room = responseRoom ?: account.pendingJoinRoom
-
-                account.pendingJoinRoom = null
-
-                if (room != null) {
-                    account.joinedRooms.add(room)
-
-                    log("${account.username}: BERHASIL ENTER ROOM $room")
-
-                    sendParticipants(account, room)
-                } else {
-                    log("${account.username}: respons JOIN tanpa nama room.")
-                }
-            }
-
-            "room.leave.result" -> {
-                val data = message.optJSONObject("data")
-
-                val responseRoom = data?.optString("room")
-                    ?.takeIf { it.isNotBlank() }
-
-                val room = responseRoom ?: account.pendingLeaveRoom
-
-                account.pendingLeaveRoom = null
-
-                if (room != null) {
-                    account.joinedRooms.remove(room)
-                    log("${account.username}: BERHASIL LEAVE ROOM $room")
-                } else {
-                    log("${account.username}: respons LEAVE tanpa nama room.")
-                }
-            }
-
-            "room.participants.result" -> {
-                log(
-                    "${account.username}: HASIL PESERTA: " +
-                        message.toString().take(900)
-                )
-            }
-
-            "room.kick.queued" -> {
-                log(
-                    "${account.username}: VOTE-KICK MASUK ANTREAN. " +
-                        message.toString().take(250)
-                )
-            }
-
-            "error" -> {
-                val data = message.optJSONObject("data")
-                val error = data?.optString("error") ?: "unknown_error"
-                val description = data?.optString("message") ?: message.toString()
-
-                val pendingRoom = account.pendingJoinRoom
-
-                if (pendingRoom != null) {
-                    account.pendingJoinRoom = null
-
-                    log(
-                        "${account.username}: JOIN ROOM '$pendingRoom' DITOLAK SERVER. " +
-                            "Kode: $error - $description"
-                    )
-                } else {
-                    log(
-                        "${account.username}: SERVER ERROR: $error - $description"
-                    )
-                }
-
-                val pendingLeave = account.pendingLeaveRoom
-
-                if (pendingLeave != null) {
-                    account.pendingLeaveRoom = null
-                    log("${account.username}: LEAVE '$pendingLeave' ditolak server.")
-                }
-            }
-
-            else -> {
-                log(
-                    "${account.username}: SERVER MESSAGE: " +
-                        message.toString().take(300)
-                )
-            }
-        }
-    }
-
-    // Satu akun hanya boleh memiliki satu JOIN yang sedang menunggu respons.
-    private fun requestJoin(account: Account, room: String): Boolean {
-        if (!account.connected || account.socket == null) {
-            log("${account.username}: koneksi tidak aktif.")
-            return false
-        }
-
-        if (!account.canJoin) {
-            log("${account.username}: izin rooms.join tidak tersedia.")
-            return false
-        }
-
-        if (room in account.joinedRooms) {
-            log("${account.username}: sudah berada di room '$room'.")
-            return false
-        }
-
-        if (account.pendingJoinRoom != null) {
-            log(
-                "${account.username}: JOIN '${account.pendingJoinRoom}' " +
-                    "masih menunggu respons server."
-            )
-            return false
-        }
-
-        val ws = account.socket ?: return false
-
-        val request = JSONObject()
-            .put("type", "room.join")
-            .put("room", room)
-
-        if (!ws.send(request.toString())) {
-            log("${account.username}: pengiriman JOIN '$room' gagal.")
-            return false
-        }
-
-        account.pendingJoinRoom = room
-
-        log("${account.username}: JOIN '$room' dikirim. Menunggu respons server.")
-
-        ui.postDelayed({
-            if (account.pendingJoinRoom == room) {
-                account.pendingJoinRoom = null
-
-                log(
-                    "${account.username}: tidak ada respons JOIN '$room' " +
-                        "selama 15 detik. Silakan coba lagi."
-                )
-            }
-        }, 15000)
-
-        return true
-    }
-
-    private fun enterRoom() {
+                    private fun leaveRoom() {
         val room = roomInput.text.toString().trim()
 
         if (room.isBlank()) {
             toast("Masukkan nama room.")
-            return
-        }
-
-        if (accounts.isEmpty()) {
-            toast("Belum ada akun.")
             return
         }
 
         var sent = 0
 
         accounts.forEach { account ->
-            if (requestJoin(account, room)) {
-                sent++
+            if (!account.connected || account.socket == null) return@forEach
+
+            if (!account.canLeave) {
+                log("${account.username}: izin rooms.leave tidak tersedia.")
+                return@forEach
             }
-        }
 
-        log("Total permintaan JOIN terkirim: $sent")
-    }
+            if (room !in account.joinedRooms) {
+                log("${account.username}: belum tercatat berada di '$room'.")
+                return@forEach
+            }
 
-    private fun leaveRoom() {
-        val room = roomInput.text.toString().trim()
+            if (account.pendingLeaveRoom != null) {
+                log("${account.username}: permintaan LEAVE masih menunggu.")
+                return@forEach
+            }
 
-        if (room.isBlank()) {
-            toast("Masukkan nama room.")
-            return
-        }
-
-        val ready = accounts.filter {
-            it.connected &&
-                it.canLeave &&
-                room in it.joinedRooms &&
-                it.pendingLeaveRoom == null
-        }
-
-        if (ready.isEmpty()) {
-            toast("Tidak ada akun yang berada di room dan memiliki izin rooms.leave.")
-            return
-        }
-
-        ready.forEach { account ->
             val ws = account.socket ?: return@forEach
 
             val request = JSONObject()
@@ -876,14 +785,22 @@ class MainActivity : Activity() {
 
             if (ws.send(request.toString())) {
                 account.pendingLeaveRoom = room
-                log("${account.username}: permintaan LEAVE '$room' dikirim.")
-            } else {
-                log("${account.username}: pengiriman LEAVE gagal.")
+                sent++
+
+                log("${account.username}: LEAVE '$room' dikirim.")
+
+                ui.postDelayed({
+                    if (account.pendingLeaveRoom == room) {
+                        account.pendingLeaveRoom = null
+                        log("${account.username}: respons LEAVE '$room' belum diterima.")
+                    }
+                }, 15000)
             }
         }
-    }
 
-    private fun loadParticipants() {
+        log("Total permintaan LEAVE terkirim: $sent")
+                    }
+                        private fun loadParticipants() {
         val room = roomInput.text.toString().trim()
 
         if (room.isBlank()) {
@@ -921,41 +838,38 @@ class MainActivity : Activity() {
         )
     }
 
-    
+    private fun chooseKickAccount() {
+        val room = roomInput.text.toString().trim()
+        val target = targetInput.text.toString().trim()
 
-private fun chooseKickAccount() {
-    val room = roomInput.text.toString().trim()
-    val target = targetInput.text.toString().trim()
+        if (room.isBlank() || target.isBlank()) {
+            toast("Isi nama room dan username target.")
+            return
+        }
 
-    if (room.isBlank() || target.isBlank()) {
-        toast("Isi nama room dan username target.")
-        return
+        // Pilih otomatis akun online yang memiliki izin Kick
+        // dan sudah tercatat berada di room tujuan.
+        val account = accounts.firstOrNull {
+            it.connected &&
+                it.canKick &&
+                room in it.joinedRooms
+        }
+
+        if (account == null) {
+            toast("Tidak ada akun online dengan izin Kick di room ini.")
+            return
+        }
+
+        send(
+            account,
+            JSONObject()
+                .put("type", "room.kick")
+                .put("room", room)
+                .put("target_username", target)
+        )
+
+        toast("Vote-Kick dikirim menggunakan ${account.username}")
     }
-
-    // Pilih akun otomatis yang online dan sudah masuk room
-    val account = accounts.firstOrNull {
-        it.connected &&
-        it.canKick &&
-        room in it.joinedRooms
-    }
-
-    if (account == null) {
-        toast("Tidak ada akun online dengan izin Kick di room ini.")
-        return
-    }
-
-    // Langsung kirim perintah Vote-Kick
-    send(
-        account,
-        JSONObject()
-            .put("type", "room.kick")
-            .put("room", room)
-            .put("target_username", target)
-    )
-
-    toast("Vote-Kick dikirim menggunakan ${account.username}")
-}
-
 
     private fun send(account: Account, data: JSONObject) {
         if (!account.connected || account.socket == null) {
