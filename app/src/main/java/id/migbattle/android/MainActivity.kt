@@ -486,7 +486,20 @@ private var participantRoom: String = ""
 
         page.addView(stats)
         page.addView(space(12))
-        val loginTestCard = panel()
+        
+val loginTestCard = panel()
+
+loginTestCard.addView(
+    sectionTitle("LOGIN SESSION TEST")
+)
+
+loginBatchStatus = label(
+    "Percobaan: 0 / 5\nLogin sukses: 0\nLogin gagal: 0",
+    13,
+    white
+)
+
+loginTestCard.addView(loginBatchStatus)
 
 loginTestCard.addView(
     accentButton("MULAI UJI 5 LOGIN") {
@@ -503,26 +516,8 @@ loginTestCard.addView(
 page.addView(loginTestCard)
 page.addView(space(12))
 
-loginBatchStatus = label(
-    "Percobaan: 0 / 5\nLogin sukses: 0\nLogin gagal: 0",
-    13,
-    white
-)
+val roomCard = panel()
 
-loginTestCard.addView(loginBatchStatus)
-
-loginTestCard.addView(
-    accentButton("MULAI UJI 5 LOGIN") {
-    showLoginBatchDialog()
-}
-
-loginTestCard.addView(
-    secondaryButton("HENTIKAN UJI LOGIN") {
-        loginBatchRunner?.stop()
-    }
-)
-page.addView(loginTestCard)
-page.addView(space(12))
 
         val roomCard = panel()
         roomCard.addView(sectionTitle("01  /  ROOM CONTROL"))
