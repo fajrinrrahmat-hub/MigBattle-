@@ -703,12 +703,10 @@ kickCard.addView(
                 val p = password.text.toString()
 
                 if (u.isBlank() || p.isBlank()) {
-                    toast("Username dan password wajib diisi.")
-                } else if (accounts.any { it.username.equals(u, true) }) {
-                    toast("Akun sudah terdaftar.")
-                } else {
-                    addAccount(u, p, true, true)
-                }
+    toast("Username dan password wajib diisi.")
+} else {
+    addAccount(u, p, true, true)
+}
             }
             .show()
     }
