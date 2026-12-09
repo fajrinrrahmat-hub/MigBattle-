@@ -338,75 +338,108 @@ class MainActivity : Activity() {
         log("Perintah koneksi dikirim untuk ${accounts.size} akun.")
     }
 
-    private fun openSocket(account: Account) {
-        if (account.socket != null && account.connected) return
-        setStatus(account, "鈼� MENGHUBUNGKAN鈥�", orange)
-        val request = Request.Builder().url("wss://developer.mig33.id/developer/ws").build()
-        account.socket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                ui.post { setStatus(account, "鈼� SOCKET TERBUKA 鈥� MENUNGGU LOGIN", orange) }
-            }
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                ui.post { handleServerMessage(account, webSocket, text) }
-            }
-            override fun onFailure(
-    webSocket: WebSocket,
-    t: Throwable,
-    response: Response?
-) {
-    ui.post {
-        if (account.socket != null && account.connected) return
+    
+private fun openSocket(account: Account) {
+    if (account.socket != null) return
 
-        account.connected = false
-        account.socket = null
+    account.manualClose = false
+    setStatus(account, "MENGHUBUNGKAN...", orange)
 
-        setStatus(
-            account,
-            "GAGAL: ${t.message ?: "koneksi"}",
-            orange
-        )
+    val request = Request.Builder()
+        .url("wss://developer.mig33.id/developer/ws")
+        .build()
 
-        refreshCounts()
-        log("${account.username}: koneksi gagal: ${t.message}")
+    val newSocket = client.newWebSocket(
+        request,
+        object : WebSocketListener() {
 
-        if (!account.manualClose) {
-            scheduleReconnect(account)
-        }
-    }
-}
-
-override fun onClosed(
-    webSocket: WebSocket,
-    code: Int,
-    reason: String
-) {
-    ui.post {
-        if (account.socket !== webSocket) return@post
-
-        account.connected = false
-        account.socket = null
-
-        setStatus(account, "TERPUTUS", orange)
-        refreshCounts()
-
-        log("${account.username}: WebSocket ditutup: $code $reason")
-
-        if (!account.manualClose) {
-            scheduleReconnect(account)
-        }
-    }
-}
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            override fun onOpen(
+                webSocket: WebSocket,
+                response: Response
+            ) {
                 ui.post {
-                    account.connected = false
-                    account.socket = null
-                    setStatus(account, "鈼� TERPUTUS", orange)
-                    refreshCounts()
-                    if (!account.manualClose) scheduleReconnect(account)
+                    if (account.socket !== webSocket) return@post
+
+                    setStatus(
+                        account,
+                        "SOCKET TERBUKA - MENUNGGU LOGIN",
+                        orange
+                    )
                 }
             }
-        })
-    }
+
+            override fun onMessage(
+                webSocket: WebSocket,
+                text: String
+            ) {
+                ui.post {
+                    if (account.socket !== webSocket) return@post
+
+                    handleServerMessage(
+                        account,
+                        webSocket,
+                        text
+                    )
+                }
+            }
+
+            override fun onFailure(
+                webSocket: WebSocket,
+                t: Throwable,
+                response: Response?
+            ) {
+                ui.post {
+                    if (account.socket !== webSocket) return@post
+
+                    account.connected = false
+                    account.socket = null
+
+                    setStatus(
+                        account,
+                        "GAGAL: ${t.message ?: "koneksi"}",
+                        orange
+                    )
+
+                    refreshCounts()
+
+                    log(
+                        "${account.username}: koneksi gagal: ${t.message}"
+                    )
+
+                    if (!account.manualClose) {
+                        scheduleReconnect(account)
+                    }
+                }
+            }
+
+            override fun onClosed(
+                webSocket: WebSocket,
+                code: Int,
+                reason: String
+            ) {
+                ui.post {
+                    if (account.socket !== webSocket) return@post
+
+                    account.connected = false
+                    account.socket = null
+
+                    setStatus(account, "TERPUTUS", orange)
+                    refreshCounts()
+
+                    log(
+                        "${account.username}: WebSocket ditutup: $code $reason"
+                    )
+
+                    if (!account.manualClose) {
+                        scheduleReconnect(account)
+                    }
+                }
+            }
+        }
+    )
+
+    account.socket = newSocket
+}
 
     
 private fun handleServerMessage(
