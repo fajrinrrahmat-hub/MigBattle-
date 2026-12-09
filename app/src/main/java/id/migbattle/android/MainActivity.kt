@@ -922,6 +922,7 @@ class MainActivity : Activity() {
     }
 
     
+
 private fun chooseKickAccount() {
     val room = roomInput.text.toString().trim()
     val target = targetInput.text.toString().trim()
@@ -931,51 +932,30 @@ private fun chooseKickAccount() {
         return
     }
 
-    val eligible = accounts.filter {
+    // Pilih akun otomatis yang online dan sudah masuk room
+    val account = accounts.firstOrNull {
         it.connected &&
         it.canKick &&
         room in it.joinedRooms
     }
 
-    if (eligible.isEmpty()) {
-        toast(
-            "Tidak ada akun online yang sudah JOIN room " +
-            "dan memiliki izin rooms.kick."
-        )
+    if (account == null) {
+        toast("Tidak ada akun online dengan izin Kick di room ini.")
         return
     }
 
-    val names = eligible.map {
-        it.username
-    }.toTypedArray()
+    // Langsung kirim perintah Vote-Kick
+    send(
+        account,
+        JSONObject()
+            .put("type", "room.kick")
+            .put("room", room)
+            .put("target_username", target)
+    )
 
-    AlertDialog.Builder(this)
-        .setTitle("Pilih akun untuk Vote-Kick")
-        .setItems(names) { _, which ->
-            val selected = eligible[which]
-
-            AlertDialog.Builder(this)
-                .setTitle("Konfirmasi Vote-Kick")
-                .setMessage(
-                    "Kirim vote-kick untuk @$target " +
-                    "di room $room menggunakan akun " +
-                    "${selected.username}?"
-                )
-                .setNegativeButton("BATAL", null)
-                .setPositiveButton("KIRIM VOTE") { _, _ ->
-                    send(
-                        selected,
-                        JSONObject()
-                            .put("type", "room.kick")
-                            .put("room", room)
-                            .put("target_username", target)
-                    )
-                }
-                .show()
-        }
-        .setNegativeButton("BATAL", null)
-        .show()
+    toast("Vote-Kick dikirim menggunakan ${account.username}")
 }
+
 
     private fun send(account: Account, data: JSONObject) {
         if (!account.connected || account.socket == null) {
