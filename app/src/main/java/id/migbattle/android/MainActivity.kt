@@ -488,20 +488,32 @@ private var participantRoom: String = ""
         page.addView(space(12))
         
 
+
 val loginTestCard = panel()
 
 loginTestCard.addView(
-    sectionTitle("LOGIN UTAMA - TEST 5X")
+    sectionTitle("LOGIN UTAMA")
 )
 
 loginBatchStatus = label(
-    "Akun utama: belum dipilih\n" +
+    "LOGIN UTAMA BELUM DIMULAI\n" +
     "Percobaan: 0 / 5\n" +
     "Login sukses: 0\n" +
     "Login gagal: 0",
     13,
     white
 )
+
+loginTestCard.addView(loginBatchStatus)
+
+loginTestCard.addView(
+    accentButton("LOGIN UTAMA") {
+        showLoginBatchDialog()
+    }
+)
+
+page.addView(loginTestCard)
+page.addView(space(12))
 
 loginTestCard.addView(loginBatchStatus)
 
