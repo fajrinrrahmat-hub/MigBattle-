@@ -117,9 +117,9 @@ private fun showLoginBatchDialog() {
                         } else {
                             connectionCheckRunning = false
 
-                            loginBatchStatus.text +=
-                                "\n\nPEMERIKSAAN SELESAI"
-                            
+                            loginBatchStatus.text =
+    loginBatchStatus.text.toString() +
+    "\n\nPEMERIKSAAN SELESAI"
                             log(
                                 "${account.username}: pemeriksaan koneksi " +
                                 "selesai. Terhubung $online, terputus $offline."
