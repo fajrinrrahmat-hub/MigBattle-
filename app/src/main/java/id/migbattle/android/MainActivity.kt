@@ -49,6 +49,11 @@ class MainActivity : Activity() {
     private lateinit var activityLog: TextView
     private lateinit var accountCount: TextView
     private lateinit var connectionCount: TextView
+    private lateinit var participantList: LinearLayout
+private lateinit var participantCountLabel: TextView
+
+private val roomParticipants = linkedMapOf<String, String>()
+private var participantRoom: String = ""
 
     private val bg = Color.rgb(7, 11, 24)
     private val white = Color.rgb(238, 246, 255)
@@ -382,6 +387,38 @@ class MainActivity : Activity() {
 
         page.addView(roomCard)
         page.addView(space(12))
+        // ROOM USER LIST
+val participantsCard = panel()
+
+participantsCard.addView(
+    sectionTitle("02 / ROOM USER LIST")
+)
+
+participantCountLabel = label(
+    "0 USER TERDETEKSI",
+    11,
+    muted,
+    true
+)
+
+participantsCard.addView(participantCountLabel)
+
+participantsCard.addView(
+    label(
+        "Tekan nama user untuk memasukkannya ke TARGET KICK.",
+        11,
+        gray
+    )
+)
+
+participantList = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+}
+
+participantsCard.addView(participantList)
+
+page.addView(participantsCard)
+page.addView(space(12))
 
         val accountsCard = panel()
         accountsCard.addView(sectionTitle("02  /  MULTI ACCOUNT"))
@@ -811,12 +848,34 @@ class MainActivity : Activity() {
             }
 
             "room.participants.result" -> {
-                log(
-                    "${account.username}: HASIL PESERTA: " +
-                        message.toString().take(900)
-                )
-            }
 
+    val responseRoom = message.optString("room")
+        .ifBlank {
+            message.optJSONObject("data")
+                ?.optString("room")
+                .orEmpty()
+        }
+
+    if (
+        participantRoom.isNotBlank() &&
+        (
+            responseRoom.isBlank() ||
+            responseRoom.equals(participantRoom, true)
+        )
+    ) {
+
+        val names = extractParticipantNames(message)
+
+        names.forEach { name ->
+            addParticipant(name)
+        }
+
+        log(
+            "${account.username}: hasil peserta diterima, " +
+                "${names.size} nama terbaca."
+        )
+    }
+}
             "room.kick.queued" -> {
                 log(
                     "${account.username}: VOTE-KICK MASUK ANTREAN. " +
@@ -972,36 +1031,245 @@ class MainActivity : Activity() {
             }
         }
     }
+    private fun addParticipant(name: String) {
 
-    private fun loadParticipants() {
-        val room = roomInput.text.toString().trim()
+    val clean = name.trim().removePrefix("@")
 
-        if (room.isBlank()) {
-            toast("Masukkan nama room.")
-            return
-        }
+    if (clean.isBlank()) return
+    if (clean.length > 48) return
+    if (clean.any { it.isISOControl() }) return
 
-        val ready = accounts.filter { it.connected && it.canRead }
+    val key = clean.lowercase()
 
-        if (ready.isEmpty()) {
-            toast("Tidak ada akun online dengan izin rooms.read.")
-            return
-        }
+    ui.post {
 
-        ready.forEach { account ->
-            if (room in account.joinedRooms) {
-                sendParticipants(account, room)
-            } else if (account.canJoin) {
-                requestJoin(account, room)
-            } else {
-                log(
-                    "${account.username}: perlu izin rooms.join " +
-                        "untuk masuk room terlebih dahulu."
+        if (!::participantList.isInitialized) return@post
+
+        if (roomParticipants.containsKey(key)) return@post
+
+        roomParticipants[key] = clean
+
+        val row = TextView(this).apply {
+
+            text = "  >  $clean"
+            textSize = 14f
+            setTextColor(cyan)
+
+            setPadding(
+                dp(10),
+                dp(12),
+                dp(10),
+                dp(12)
+            )
+
+            isClickable = true
+            isFocusable = true
+
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(9, 20, 36))
+                cornerRadius = dp(8).toFloat()
+                setStroke(
+                    dp(1),
+                    Color.rgb(35, 75, 105)
                 )
+            }
+
+            setOnClickListener {
+
+                if (::targetInput.isInitialized) {
+
+                    targetInput.setText(clean)
+
+                    targetInput.setSelection(
+                        targetInput.text.length
+                    )
+
+                    toast("Target dipilih: $clean")
+                }
+            }
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        params.topMargin = dp(5)
+
+        participantList.addView(row, params)
+
+        participantCountLabel.text =
+            "${roomParticipants.size} USER TERDETEKSI"
+    }
+}
+
+
+private fun clearParticipants(room: String) {
+
+    participantRoom = room
+
+    roomParticipants.clear()
+
+    if (::participantList.isInitialized) {
+        participantList.removeAllViews()
+    }
+
+    if (::participantCountLabel.isInitialized) {
+        participantCountLabel.text =
+            "MEMUAT USER ROOM: $room"
+    }
+}
+
+
+private fun extractParticipantNames(
+    root: JSONObject
+): Set<String> {
+
+    val found = linkedSetOf<String>()
+
+    val nameKeys = setOf(
+        "username",
+        "user_name",
+        "nickname",
+        "nick_name",
+        "display_name",
+        "displayname",
+        "user"
+    )
+
+    val collectionKeys = setOf(
+        "participants",
+        "members",
+        "users",
+        "user_list"
+    )
+
+    fun walk(
+        value: Any?,
+        parentKey: String = "",
+        depth: Int = 0
+    ) {
+
+        if (value == null || depth > 7) return
+
+        when (value) {
+
+            is JSONObject -> {
+
+                val keys = value.keys()
+
+                while (keys.hasNext()) {
+
+                    val key = keys.next()
+                    val child = value.opt(key)
+
+                    val normalized =
+                        key.lowercase().replace("-", "_")
+
+                    if (
+                        normalized in nameKeys &&
+                        child is String
+                    ) {
+
+                        val candidate = child.trim()
+
+                        if (
+                            candidate.isNotBlank() &&
+                            candidate.length <= 48 &&
+                            !candidate.equals("null", true)
+                        ) {
+                            found.add(candidate)
+                        }
+
+                    } else {
+
+                        walk(
+                            child,
+                            normalized,
+                            depth + 1
+                        )
+                    }
+                }
+            }
+
+            is JSONArray -> {
+
+                for (i in 0 until value.length()) {
+
+                    val child = value.opt(i)
+
+                    if (
+                        child is String &&
+                        parentKey in collectionKeys &&
+                        child.isNotBlank() &&
+                        child.length <= 48
+                    ) {
+
+                        found.add(child.trim())
+
+                    } else {
+
+                        walk(
+                            child,
+                            parentKey,
+                            depth + 1
+                        )
+                    }
+                }
             }
         }
     }
 
+    walk(root)
+
+    return found
+}
+
+    private fun loadParticipants() {
+
+    val room = roomInput.text.toString().trim()
+
+    if (room.isBlank()) {
+        toast("Masukkan nama room.")
+        return
+    }
+
+    clearParticipants(room)
+
+    val ready = accounts.filter {
+        it.connected && it.canRead
+    }
+
+    if (ready.isEmpty()) {
+
+        participantCountLabel.text =
+            "TIDAK ADA AKUN DENGAN IZIN rooms.read"
+
+        toast(
+            "Tidak ada akun online dengan izin rooms.read."
+        )
+
+        return
+    }
+
+    ready.forEach { account ->
+
+        if (room in account.joinedRooms) {
+
+            sendParticipants(account, room)
+
+        } else if (account.canJoin) {
+
+            requestJoin(account, room)
+
+        } else {
+
+            log(
+                "${account.username}: perlu izin rooms.join."
+            )
+        }
+    }
+}
     private fun sendParticipants(account: Account, room: String) {
         send(
             account,
