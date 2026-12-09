@@ -408,68 +408,147 @@ override fun onClosed(
         })
     }
 
-    private fun handleServerMessage(account: Account, ws: WebSocket, raw: String) {
-        val message = try { JSONObject(raw) } catch (_: Exception) {
-            log("${account.username}: ${raw.take(180)}")
-            return
+    
+private fun handleServerMessage(
+    account: Account,
+    ws: WebSocket,
+    raw: String
+) {
+    val message = try {
+        JSONObject(raw)
+    } catch (_: Exception) {
+        log("${account.username}: ${raw.take(180)}")
+        return
+    }
+
+    when (message.optString("type")) {
+
+        "auth.required" -> {
+            val login = JSONObject()
+                .put("type", "developer.login")
+                .put("username", account.username)
+                .put("password", account.password)
+
+            val sent = ws.send(login.toString())
+
+            if (sent) {
+                setStatus(account, "AUTENTIKASI...", orange)
+                log("${account.username}: mengirim login.")
+            } else {
+                log("${account.username}: gagal mengirim login.")
+            }
         }
-        when (message.optString("type")) {
-            "auth.required" -> {
-                ws.send(JSONObject().put("type", "developer.login")
-                    .put("username", account.username)
-                    .put("password", account.password).toString())
-                setStatus(account, "鈼� AUTENTIKASI鈥�", orange)
+
+        "session.ready" -> {
+            if (account.socket !== ws) return
+
+            account.connected = true
+            account.retryCount = 0
+
+            val developer = message
+                .optJSONObject("data")
+                ?.optJSONObject("developer")
+
+            val permissions = developer
+                ?.optJSONArray("permissions")
+                ?: JSONArray()
+
+            log("DEBUG PERMISSION: $permissions")
+            log("DEBUG DEVELOPER: ${developer ?: "DATA DEVELOPER TIDAK ADA"}")
+
+            val permissionSet = (0 until permissions.length())
+                .map { permissions.optString(it) }
+                .toSet()
+
+            account.canRead = "rooms.read" in permissionSet
+            account.canJoin = "rooms.join" in permissionSet
+            account.canLeave = "rooms.leave" in permissionSet
+            account.canKick = "rooms.kick" in permissionSet
+
+            setStatus(account, "ONLINE", green)
+            refreshCounts()
+
+            log(
+                "${account.username}: login berhasil. Izin: " +
+                permissionSet.joinToString().ifBlank { "tidak ada" }
+            )
+
+            pingLoop(account, ws)
+        }
+
+        "session.replaced" -> {
+            account.connected = false
+            account.manualClose = true
+
+            setStatus(account, "SESI DIGANTI DI PERANGKAT LAIN", orange)
+            refreshCounts()
+
+            log("${account.username}: sesi diganti oleh koneksi lain.")
+        }
+
+        "room.join.result" -> {
+            val data = message.optJSONObject("data")
+
+            val room = data?.optString("room")
+                ?.takeIf { it.isNotBlank() }
+                ?: roomInput.text.toString().trim()
+
+            if (room.isNotBlank()) {
+                account.joinedRooms.add(room)
+
+                log("${account.username}: BERHASIL ENTER ROOM $room")
+
+                sendParticipants(account, room)
+            } else {
+                log("${account.username}: respons JOIN tanpa nama room.")
             }
-            "session.ready" -> {
-                account.connected = true
-                account.retryCount = 0
-                val developer = message.optJSONObject("data")?.optJSONObject("developer")
-                val permissions = developer?.optJSONArray("permissions") ?: JSONArray()
-                log("DEBUG PERMISSION: ${permissions}")
-log("DEBUG DEVELOPER: ${developer ?: "DATA DEVELOPER TIDAK ADA"}")
-                val set = (0 until permissions.length()).map { permissions.optString(it) }.toSet()
-                account.canRead = "rooms.read" in set
-                account.canJoin = "rooms.join" in set
-                account.canLeave = "rooms.leave" in set
-                account.canKick = "rooms.kick" in set
-                setStatus(account, "鈼� ONLINE", green)
-                refreshCounts()
-                log("${account.username}: login berhasil. Izin: ${set.joinToString().ifBlank { "tidak ada" }}")
-                pingLoop(account)
+        }
+
+        "room.leave.result" -> {
+            val data = message.optJSONObject("data")
+
+            val room = data?.optString("room")
+                ?.takeIf { it.isNotBlank() }
+                ?: roomInput.text.toString().trim()
+
+            if (room.isNotBlank()) {
+                account.joinedRooms.remove(room)
+
+                log("${account.username}: BERHASIL LEAVE ROOM $room")
+            } else {
+                log("${account.username}: respons LEAVE tanpa nama room.")
             }
-            "session.replaced" -> {
-                account.connected = false
-                account.manualClose = true
-                setStatus(account, "鈼� SESI DIGANTI DI PERANGKAT LAIN", orange)
-                refreshCounts()
-                log("${account.username}: sesi diganti oleh koneksi lain.")
-            }
-            "room.join.result" -> {
-                val room = message.optJSONObject("data")?.optString("room").orEmpty()
-                    .ifBlank { roomInput.text.toString().trim() }
-                if (room.isNotBlank()) {
-                    account.joinedRooms.add(room)
-                    log("${account.username}: BERHASIL ENTER ROOM $room")
-                    sendParticipants(account, room)
-                }
-            }
-            "room.leave.result" -> {
-                val room = message.optJSONObject("data")?.optString("room").orEmpty()
-                    .ifBlank { roomInput.text.toString().trim() }
-                if (room.isNotBlank()) {
-                    account.joinedRooms.remove(room)
-                    log("${account.username}: BERHASIL LEAVE ROOM $room")
-                }
-            }
-            "room.participants.result" -> log("${account.username}: hasil peserta: ${message.toString().take(900)}")
-            "room.kick.queued" -> log("${account.username}: vote-kick masuk antrean. ${message.toString().take(250)}")
-            "error" -> {
-                "error" -> {
-    log("${account.username}: SERVER RESPONSE: ${message}")
-                }
-            else -> log("${account.username}: ${message.toString().take(300)}")
+        }
+
+        "room.participants.result" -> {
+            log(
+                "${account.username}: HASIL PESERTA: " +
+                message.toString().take(900)
+            )
+        }
+
+        "room.kick.queued" -> {
+            log(
+                "${account.username}: VOTE-KICK MASUK ANTREAN. " +
+                message.toString().take(250)
+            )
+        }
+
+        "error" -> {
+            log(
+                "${account.username}: SERVER RESPONSE: $message"
+            )
+        }
+
+        else -> {
+            log(
+                "${account.username}: SERVER MESSAGE: " +
+                message.toString().take(300)
+            )
         }
     }
+}
+
 
     private fun enterRoom() {
     val room = roomInput.text.toString().trim()
