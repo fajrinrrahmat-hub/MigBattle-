@@ -40,8 +40,6 @@ class MainActivity : AppCompatActivity() {
 
 
 private fun showLoginBatchDialog() {
-
-private fun showLoginBatchDialog() {
     if (accounts.isEmpty()) {
         toast("Tambahkan akun terlebih dahulu.")
         return
@@ -491,8 +489,19 @@ private var participantRoom: String = ""
         val loginTestCard = panel()
 
 loginTestCard.addView(
-    sectionTitle("LOGIN SESSION TEST")
+    accentButton("MULAI UJI 5 LOGIN") {
+        showLoginBatchDialog()
+    }
 )
+
+loginTestCard.addView(
+    secondaryButton("HENTIKAN UJI LOGIN") {
+        loginBatchRunner?.stop()
+    }
+)
+
+page.addView(loginTestCard)
+page.addView(space(12))
 
 loginBatchStatus = label(
     "Percobaan: 0 / 5\nLogin sukses: 0\nLogin gagal: 0",
