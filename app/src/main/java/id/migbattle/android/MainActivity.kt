@@ -37,6 +37,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loginBatchStatus: TextView
 
     // Kode MainActivity lainnya tetap dipertahankan
+    private lateinit var timerStatus: TextView
+
+private var battleTimerSeconds = 60
+private var battleTimerRunnable: Runnable? = null
 
 
 
@@ -420,228 +424,473 @@ private var participantRoom: String = ""
 
     // =============== CYBER PREMIUM DASHBOARD ===============
 
-    private fun renderMain() {
-        
-        val page = basePage()
-        page.gravity = Gravity.TOP
-
-        val hero = panel()
-        hero.addView(label("MIGBATTLE", 30, cyan, true))
-        hero.addView(label("CYBER CONTROL  //  MIG33 REBORN", 11, muted, true))
-        hero.addView(label("Multi-account battle console", 14, white))
-        page.addView(hero)
-        page.addView(space(12))
-
-        val stats = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
-        val accountStat = panel()
-        accountCount = label("0 / 10", 20, cyan, true)
-        accountStat.addView(label("ACCOUNTS", 10, muted, true))
-        accountStat.addView(accountCount)
-
-        val onlineStat = panel()
-        connectionCount = label("ONLINE: 0", 18, green, true)
-        onlineStat.addView(label("CONNECTION", 10, muted, true))
-        onlineStat.addView(connectionCount)
-
-        stats.addView(
-            accountStat,
-            LinearLayout.LayoutParams(0, -2, 1f).apply {
-                marginEnd = dp(6)
-            }
-        )
-
-        stats.addView(
-            onlineStat,
-            LinearLayout.LayoutParams(0, -2, 1f).apply {
-                marginStart = dp(6)
-            }
-        )
-
-        page.addView(stats)
-        page.addView(space(12))
-        
-
-
-
-val loginTestCard = panel()
-
-loginTestCard.addView(
-    sectionTitle("LOGIN UTAMA")
-)
-
-loginBatchStatus = label(
-    "PEMERIKSAAN KONEKSI BELUM DIMULAI\n" +
-    "Pemeriksaan: 0 / 5\n" +
-    "Terhubung: 0\n" +
-    "Terputus: 0",
-    13,
-    white
-)
-loginTestCard.addView(loginBatchStatus)
-
-loginTestCard.addView(
-    accentButton("LOGIN UTAMA") {
-        showLoginBatchDialog()
+    
+private fun renderMain() {
+    val root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(bg)
     }
-)
 
-page.addView(loginTestCard)
-page.addView(space(12))
+    val header = panel()
+    header.addView(label("MIGBATTLE", 28, cyan, true))
+    header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
+    header.addView(label("Premium Multi Account Console", 14, white))
+    root.addView(header)
 
-        val roomCard = panel()
-        roomCard.addView(sectionTitle("01  /  ROOM CONTROL"))
+    // ACCOUNT STATUS
+    val stats = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
 
-        roomInput = edit("Masukkan nama room", false)
-        roomCard.addView(roomInput)
+    val accountStat = panel()
+    accountCount = label("0 / 10", 18, cyan, true)
+    accountStat.addView(label("IDENTITIES", 10, muted, true))
+    accountStat.addView(accountCount)
 
-        val roomActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+    val onlineStat = panel()
+    connectionCount = label("ONLINE: 0", 17, green, true)
+    onlineStat.addView(label("CONNECTION", 10, muted, true))
+    onlineStat.addView(connectionCount)
+
+    stats.addView(
+        accountStat,
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
+    stats.addView(
+        onlineStat,
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
+    root.addView(stats)
+
+    // TAB NAVIGATION
+    val navScroll = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+    }
+
+    val nav = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+
+    navScroll.addView(nav)
+    root.addView(navScroll)
+
+    val commandPage = basePage()
+    val multiPage = basePage()
+    val warPage = basePage()
+    val systemPage = basePage()
+
+    val pages = listOf(
+        commandPage,
+        multiPage,
+        warPage,
+        systemPage
+    )
+
+    fun selectTab(selected: LinearLayout) {
+        pages.forEach {
+            it.visibility =
+                if (it === selected) View.VISIBLE
+                else View.GONE
         }
+    }
 
-        roomActions.addView(
-            accentButton("ENTER ROOM") { enterRoom() },
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                marginEnd = dp(5)
-            }
+    nav.addView(
+        secondaryButton("⌂ COMMAND") {
+            selectTab(commandPage)
+        }
+    )
+
+    nav.addView(
+        secondaryButton("◉ MULTI ID") {
+            selectTab(multiPage)
+        }
+    )
+
+    nav.addView(
+        secondaryButton("⚔ ETERNAL WAR") {
+            selectTab(warPage)
+        }
+    )
+
+    nav.addView(
+        secondaryButton("⚙ SYSTEM") {
+            selectTab(systemPage)
+        }
+    )
+
+    // =================================
+    // COMMAND CENTER
+    // =================================
+
+    val commandCard = panel()
+
+    commandCard.addView(
+        sectionTitle("⌂ COMMAND CENTER")
+    )
+
+    commandCard.addView(
+        label(
+            "WELCOME TO MIGBATTLE",
+            19,
+            cyan,
+            true
         )
+    )
 
-        roomActions.addView(
-            secondaryButton("LEAVE") { leaveRoom() },
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                marginStart = dp(5)
-            }
+    commandCard.addView(
+        label(
+            "Cyber Battle Management System",
+            13,
+            gray
         )
+    )
 
-        roomCard.addView(roomActions)
-        roomCard.addView(
-            secondaryButton("LOAD PARTICIPANTS") {
-                loadParticipants()
-            }
+    commandCard.addView(
+        accentButton("OPEN ETERNAL WAR  ⚔") {
+            selectTab(warPage)
+        }
+    )
+
+    commandPage.addView(commandCard)
+
+    // =================================
+    // MULTI ID
+    // =================================
+
+    val accountsCard = panel()
+
+    accountsCard.addView(
+        sectionTitle("◉ IDENTITY MANAGEMENT")
+    )
+
+    accountsCard.addView(
+        accentButton("+ ADD IDENTITY") {
+            showAddAccount()
+        }
+    )
+
+    accountList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    accountsCard.addView(accountList)
+
+    accountsCard.addView(
+        secondaryButton("CONNECT ALL") {
+            connectAll()
+        }
+    )
+
+    multiPage.addView(accountsCard)
+
+    val loginCard = panel()
+
+    loginCard.addView(
+        sectionTitle("CONNECTION DIAGNOSTICS")
+    )
+
+    loginBatchStatus = label(
+        "PEMERIKSAAN BELUM DIMULAI\n" +
+        "Pemeriksaan: 0 / 5\n" +
+        "Terhubung: 0\n" +
+        "Terputus: 0",
+        13,
+        white
+    )
+
+    loginCard.addView(loginBatchStatus)
+
+    loginCard.addView(
+        secondaryButton("CHECK MAIN CONNECTION") {
+            showLoginBatchDialog()
+        }
+    )
+
+    multiPage.addView(loginCard)
+
+    // =================================
+    // ETERNAL WAR
+    // =================================
+
+    val roomCard = panel()
+
+    roomCard.addView(
+        sectionTitle("⚔ ETERNAL WAR // ROOM CONTROL")
+    )
+
+    roomInput = edit("Enter room name", false)
+
+    roomCard.addView(roomInput)
+
+    val roomActions = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+
+    roomActions.addView(
+        accentButton("ENTER ROOM") {
+            enterRoom()
+        },
+        LinearLayout.LayoutParams(0, dp(48), 1f)
+    )
+
+    roomActions.addView(
+        secondaryButton("LEAVE ROOM") {
+            leaveRoom()
+        },
+        LinearLayout.LayoutParams(0, dp(48), 1f)
+    )
+
+    roomCard.addView(roomActions)
+
+    roomCard.addView(
+        secondaryButton("⌕ LOAD PARTICIPANTS") {
+            loadParticipants()
+        }
+    )
+
+    warPage.addView(roomCard)
+
+    // BATTLE TIMER
+
+    val timerCard = panel()
+
+    timerCard.addView(
+        sectionTitle("◷ BATTLE TIMER")
+    )
+
+    timerStatus = label(
+        "01:00",
+        30,
+        cyan,
+        true,
+        Gravity.CENTER
+    )
+
+    timerCard.addView(timerStatus)
+
+    timerCard.addView(
+        accentButton("START 60 SECONDS") {
+            startBattleTimer()
+        }
+    )
+
+    timerCard.addView(
+        secondaryButton("RESET TIMER") {
+            resetBattleTimer()
+        }
+    )
+
+    warPage.addView(timerCard)
+
+    // LIVE PARTICIPANTS
+
+    val participantsCard = panel()
+
+    participantsCard.addView(
+        sectionTitle("⌕ LIVE PARTICIPANTS")
+    )
+
+    participantCountLabel = label(
+        "0 USER TERDETEKSI",
+        12,
+        muted,
+        true
+    )
+
+    participantsCard.addView(participantCountLabel)
+
+    participantsCard.addView(
+        label(
+            "Pilih username untuk memasukkan ke Target Manager.",
+            11,
+            gray
         )
+    )
 
-        page.addView(roomCard)
-        page.addView(space(12))
-        // ROOM USER LIST
-val participantsCard = panel()
+    participantList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
 
-participantsCard.addView(
-    sectionTitle("02 / ROOM USER LIST")
-)
+    participantsCard.addView(participantList)
 
-participantCountLabel = label(
-    "0 USER TERDETEKSI",
-    11,
-    muted,
-    true
-)
+    warPage.addView(participantsCard)
 
-participantsCard.addView(participantCountLabel)
+    // TARGET MANAGER
 
-participantsCard.addView(
-    label(
-        "Tekan nama user untuk memasukkannya ke TARGET KICK.",
-        11,
+    val kickCard = panel()
+
+    kickCard.addView(
+        sectionTitle("◎ TARGET MANAGER")
+    )
+
+    targetCountLabel = label(
+        "0 TARGET DIPILIH",
+        12,
+        cyan,
+        true
+    )
+
+    kickCard.addView(targetCountLabel)
+
+    targetList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    kickCard.addView(targetList)
+
+    kickCard.addView(
+        secondaryButton("CLEAR TARGETS") {
+            selectedKickTargets.clear()
+            renderKickTargets()
+            toast("Target dibersihkan.")
+        }
+    )
+
+    kickCard.addView(
+        accentButton("EXECUTE KICK ⚡") {
+            kickAllSelectedTargets()
+        }
+    )
+
+    kickCard.addView(
+        label(
+            "Hanya username yang dipilih yang diproses. " +
+            "Aksi mengikuti izin server.",
+            11,
+            muted
+        )
+    )
+
+    warPage.addView(kickCard)
+
+    // =================================
+    // SYSTEM
+    // =================================
+
+    val logCard = panel()
+
+    logCard.addView(
+        sectionTitle("▤ LIVE CONSOLE")
+    )
+
+    activityLog = label(
+        "MIGBATTLE SYSTEM READY.",
+        12,
         gray
     )
-)
 
-participantList = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-}
-
-participantsCard.addView(participantList)
-
-page.addView(participantsCard)
-page.addView(space(12))
-
-        val accountsCard = panel()
-        accountsCard.addView(sectionTitle("02  /  MULTI ACCOUNT"))
-
-        accountsCard.addView(
-            accentButton("+  ADD ACCOUNT") {
-                showAddAccount()
-            }
-        )
-
-        accountList = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        accountsCard.addView(accountList)
-
-        accountsCard.addView(
-            secondaryButton("CONNECT ALL ACCOUNTS") {
-                connectAll()
-            }
-        )
-
-        page.addView(accountsCard)
-        page.addView(space(12))
-
-        val kickCard = panel()
-kickCard.addView(sectionTitle("03  /  KICK ENGINE"))
-
-targetCountLabel = label(
-    "0 TARGET DIPILIH",
-    12,
-    cyan,
-    true
-)
-kickCard.addView(targetCountLabel)
-
-targetList = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-}
-kickCard.addView(targetList)
-
-kickCard.addView(
-    secondaryButton("HAPUS SEMUA TARGET") {
-        selectedKickTargets.clear()
-        renderKickTargets()
-        toast("Semua target telah dihapus.")
-    }
-)
-
-kickCard.addView(
-    accentButton("KICK ALL - SEMUA TARGET") {
-        kickAllSelectedTargets()
-    }
-)
-
-kickCard.addView(
-    label(
-        "Klik username pada ROOM USER LIST untuk menambah target. " +
-            "KICK ALL hanya memproses username yang dipilih.",
-        11,
-        muted
+    activityLog.setBackgroundColor(
+        Color.rgb(9, 15, 29)
     )
-)
 
-        page.addView(kickCard)
-        page.addView(space(12))
+    activityLog.setPadding(
+        dp(10),
+        dp(10),
+        dp(10),
+        dp(10)
+    )
 
-        val logCard = panel()
-        logCard.addView(sectionTitle("04  /  SYSTEM ACTIVITY"))
+    logCard.addView(activityLog)
 
-        activityLog = label("MIGBATTLE siap dijalankan.", 12, gray)
-        activityLog.setBackgroundColor(Color.rgb(9, 15, 29))
-        activityLog.setPadding(dp(10), dp(10), dp(10), dp(10))
+    systemPage.addView(logCard)
 
-        logCard.addView(activityLog)
-        page.addView(logCard)
-        page.addView(space(12))
+    val securityCard = panel()
 
-        page.addView(
-            secondaryButton("LOCK MIGBATTLE") {
-                lockApp()
-            }
+    securityCard.addView(
+        sectionTitle("◇ SECURITY")
+    )
+
+    securityCard.addView(
+        secondaryButton("SECURE LOCK") {
+            lockApp()
+        }
+    )
+
+    systemPage.addView(securityCard)
+
+    // ADD PAGES
+
+    root.addView(commandPage)
+    root.addView(multiPage)
+    root.addView(warPage)
+    root.addView(systemPage)
+
+    selectTab(commandPage)
+
+    setContentView(
+        ScrollView(this).apply {
+            setBackgroundColor(bg)
+            addView(root)
+        }
+    )
+}
+
+private fun updateBattleTimer() {
+    if (::timerStatus.isInitialized) {
+        timerStatus.text = String.format(
+            "%02d:%02d",
+            battleTimerSeconds / 60,
+            battleTimerSeconds % 60
         )
-
-        setContentView(wrap(page))
     }
+}
+
+private fun resetBattleTimer() {
+    battleTimerRunnable?.let {
+        ui.removeCallbacks(it)
+    }
+
+    battleTimerRunnable = null
+    battleTimerSeconds = 60
+
+    updateBattleTimer()
+
+    toast("Timer di-reset ke 60 detik.")
+}
+
+private fun startBattleTimer() {
+    if (battleTimerRunnable != null) {
+        toast("Timer sedang berjalan.")
+        return
+    }
+
+    if (battleTimerSeconds <= 0) {
+        battleTimerSeconds = 60
+    }
+
+    val tick = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) {
+                battleTimerRunnable = null
+                return
+            }
+
+            battleTimerSeconds--
+
+            updateBattleTimer()
+
+            if (battleTimerSeconds <= 0) {
+                battleTimerRunnable = null
+
+                toast("Battle timer selesai.")
+
+                log(
+                    "ETERNAL WAR: battle timer selesai."
+                )
+            } else {
+                ui.postDelayed(this, 1000L)
+            }
+        }
+    }
+
+    battleTimerRunnable = tick
+
+    ui.postDelayed(tick, 1000L)
+
+    toast("Battle timer dimulai.")
+}
+
+
         private fun showAddAccount() {
         if (accounts.size >= 10) {
             toast("Batas maksimal 10 akun.")
