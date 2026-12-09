@@ -934,7 +934,7 @@ else -> {
         )
     }
 }
-
+        }
 
     private fun requestJoin(account: Account, room: String): Boolean {
         if (!account.connected || account.socket == null) {
