@@ -921,52 +921,61 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun chooseKickAccount() {
-        val room = roomInput.text.toString().trim()
-        val target = targetInput.text.toString().trim()
+    
+private fun chooseKickAccount() {
+    val room = roomInput.text.toString().trim()
+    val target = targetInput.text.toString().trim()
 
-        if (room.isBlank() || target.isBlank()) {
-            toast("Isi nama room dan username target.")
-            return
-        }
-
-        val eligible = accounts.filter {
-            it.connected && it.canKick
-        }
-
-        if (eligible.isEmpty()) {
-            toast("Tidak ada akun online dengan izin rooms.kick.")
-            return
-        }
-
-        val names = eligible.map { it.username }.toTypedArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("Pilih akun moderator")
-            .setItems(names) { _, which ->
-                val selected = eligible[which]
-
-                AlertDialog.Builder(this)
-                    .setTitle("Konfirmasi vote-kick")
-                    .setMessage(
-                        "Kirim satu vote-kick untuk @$target di room $room " +
-                            "menggunakan ${selected.username}?"
-                    )
-                    .setNegativeButton("BATAL", null)
-                    .setPositiveButton("KIRIM VOTE") { _, _ ->
-                        send(
-                            selected,
-                            JSONObject()
-                                .put("type", "room.kick")
-                                .put("room", room)
-                                .put("target_username", target)
-                        )
-                    }
-                    .show()
-            }
-            .setNegativeButton("BATAL", null)
-            .show()
+    if (room.isBlank() || target.isBlank()) {
+        toast("Isi nama room dan username target.")
+        return
     }
+
+    val eligible = accounts.filter {
+        it.connected &&
+        it.canKick &&
+        room in it.joinedRooms
+    }
+
+    if (eligible.isEmpty()) {
+        toast(
+            "Tidak ada akun online yang sudah JOIN room " +
+            "dan memiliki izin rooms.kick."
+        )
+        return
+    }
+
+    val names = eligible.map {
+        it.username
+    }.toTypedArray()
+
+    AlertDialog.Builder(this)
+        .setTitle("Pilih akun untuk Vote-Kick")
+        .setItems(names) { _, which ->
+            val selected = eligible[which]
+
+            AlertDialog.Builder(this)
+                .setTitle("Konfirmasi Vote-Kick")
+                .setMessage(
+                    "Kirim vote-kick untuk @$target " +
+                    "di room $room menggunakan akun " +
+                    "${selected.username}?"
+                )
+                .setNegativeButton("BATAL", null)
+                .setPositiveButton("KIRIM VOTE") { _, _ ->
+                    send(
+                        selected,
+                        JSONObject()
+                            .put("type", "room.kick")
+                            .put("room", room)
+                            .put("target_username", target)
+                    )
+                }
+                .show()
+        }
+        .setNegativeButton("BATAL", null)
+        .show()
+}
 
     private fun send(account: Account, data: JSONObject) {
         if (!account.connected || account.socket == null) {
