@@ -603,11 +603,7 @@ private fun renderMain() {
             showAddAccount()
         }
     )
-    accountsCard.addView(
-    accentButton("+ ADD IDENTITY") {
-        showAddAccount()
-    }
-)
+
 accountsCard.addView(
     secondaryButton("SAVE ALL TO TXT") {
         saveAllAccountsToTxt()
