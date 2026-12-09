@@ -29,7 +29,68 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
+
+    // Tambahkan di sini
+    private var loginBatchRunner: LoginBatchRunner? = null
+    private lateinit var loginBatchStatus: TextView
+
+    // Kode MainActivity lainnya tetap dipertahankan
+}
+private fun showLoginBatchDialog() {
+    if (accounts.isEmpty()) {
+        toast("Tambahkan akun terlebih dahulu.")
+        return
+    }
+
+    val names = accounts.map { it.username }.toTypedArray()
+
+    AlertDialog.Builder(this)
+        .setTitle("PILIH AKUN UNTUK UJI LOGIN")
+        .setItems(names) { _, index ->
+            val account = accounts[index]
+
+            AlertDialog.Builder(this)
+                .setTitle("UJI 100 LOGIN")
+                .setMessage(
+                    "Login akan dicoba satu per satu, " +
+                    "dengan jeda 5 detik.\n\n" +
+                    "Server dapat mengganti sesi yang sudah aktif. " +
+                    "Lanjutkan?"
+                )
+                .setNegativeButton("BATAL", null)
+                .setPositiveButton("MULAI") { _, _ ->
+
+                    loginBatchRunner?.stop()
+
+                    loginBatchRunner = LoginBatchRunner(
+                        onProgress = { total, success, failed, running ->
+                            loginBatchStatus.text =
+                                "Percobaan: $total / 100\n" +
+                                "Login sukses: $success\n" +
+                                "Login gagal: $failed\n" +
+                                "Status: ${if (running) "BERJALAN" else "SELESAI"}"
+                        },
+                        onFinished = { total, success, failed, stopped ->
+                            loginBatchStatus.text =
+                                "HASIL UJI LOGIN\n" +
+                                "Percobaan: $total\n" +
+                                "Sukses: $success\n" +
+                                "Gagal: $failed\n" +
+                                "Dihentikan server: $stopped"
+                        }
+                    )
+
+                    loginBatchRunner?.start(
+                        account.username,
+                        account.password
+                    )
+                }
+                .show()
+        }
+        .setNegativeButton("TUTUP", null)
+        .show()
+}
 
     private val prefs by lazy {
         getSharedPreferences("migbattle_vault", MODE_PRIVATE)
@@ -317,6 +378,33 @@ private var participantRoom: String = ""
     // =============== CYBER PREMIUM DASHBOARD ===============
 
     private fun renderMain() {
+        val loginTestCard = panel()
+
+loginTestCard.addView(
+    sectionTitle("LOGIN SESSION TEST")
+)
+
+loginBatchStatus = label(
+    "Percobaan: 0 / 100\nLogin sukses: 0\nLogin gagal: 0",
+    13,
+    white
+)
+
+loginTestCard.addView(loginBatchStatus)
+
+loginTestCard.addView(
+    accentButton("MULAI UJI 100 LOGIN") {
+        showLoginBatchDialog()
+    }
+)
+
+loginTestCard.addView(
+    secondaryButton("HENTIKAN UJI LOGIN") {
+        loginBatchRunner?.stop()
+    }
+)
+
+page.addView(loginTestCard)
         val page = basePage()
         page.gravity = Gravity.TOP
 
