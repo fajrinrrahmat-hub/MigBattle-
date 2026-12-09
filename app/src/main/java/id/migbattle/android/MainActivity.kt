@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
 
     // Kode MainActivity lainnya tetap dipertahankan
 
+
 private fun showLoginBatchDialog() {
     if (accounts.isEmpty()) {
         toast("Tambahkan akun terlebih dahulu.")
@@ -52,10 +53,10 @@ private fun showLoginBatchDialog() {
             val account = accounts[index]
 
             AlertDialog.Builder(this)
-                .setTitle("UJI 100 LOGIN")
+                .setTitle("UJI 5 LOGIN")
                 .setMessage(
-                    "Login akan dicoba satu per satu, " +
-                    "dengan jeda 5 detik.\n\n" +
+                    "Login akan dicoba sebanyak 5 kali, " +
+                    "satu per satu dengan jeda 5 detik.\n\n" +
                     "Server dapat mengganti sesi yang sudah aktif. " +
                     "Lanjutkan?"
                 )
@@ -67,7 +68,7 @@ private fun showLoginBatchDialog() {
                     loginBatchRunner = LoginBatchRunner(
                         onProgress = { total, success, failed, running ->
                             loginBatchStatus.text =
-                                "Percobaan: $total / 100\n" +
+                                "Percobaan: $total / 5\n" +
                                 "Login sukses: $success\n" +
                                 "Login gagal: $failed\n" +
                                 "Status: ${if (running) "BERJALAN" else "SELESAI"}"
@@ -75,7 +76,7 @@ private fun showLoginBatchDialog() {
                         onFinished = { total, success, failed, stopped ->
                             loginBatchStatus.text =
                                 "HASIL UJI LOGIN\n" +
-                                "Percobaan: $total\n" +
+                                "Percobaan: $total / 5\n" +
                                 "Sukses: $success\n" +
                                 "Gagal: $failed\n" +
                                 "Dihentikan server: $stopped"
@@ -92,6 +93,7 @@ private fun showLoginBatchDialog() {
         .setNegativeButton("TUTUP", null)
         .show()
 }
+
 
     private val prefs by lazy {
         getSharedPreferences("migbattle_vault", MODE_PRIVATE)
