@@ -36,7 +36,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loginBatchStatus: TextView
 
     // Kode MainActivity lainnya tetap dipertahankan
-}
+
 private fun showLoginBatchDialog() {
     if (accounts.isEmpty()) {
         toast("Tambahkan akun terlebih dahulu.")
@@ -378,31 +378,7 @@ private var participantRoom: String = ""
     // =============== CYBER PREMIUM DASHBOARD ===============
 
     private fun renderMain() {
-        val loginTestCard = panel()
-
-loginTestCard.addView(
-    sectionTitle("LOGIN SESSION TEST")
-)
-
-loginBatchStatus = label(
-    "Percobaan: 0 / 100\nLogin sukses: 0\nLogin gagal: 0",
-    13,
-    white
-)
-
-loginTestCard.addView(loginBatchStatus)
-
-loginTestCard.addView(
-    accentButton("MULAI UJI 100 LOGIN") {
-        showLoginBatchDialog()
-    }
-)
-
-loginTestCard.addView(
-    secondaryButton("HENTIKAN UJI LOGIN") {
-        loginBatchRunner?.stop()
-    }
-)
+        
 
 page.addView(loginTestCard)
         val page = basePage()
@@ -445,6 +421,31 @@ page.addView(loginTestCard)
 
         page.addView(stats)
         page.addView(space(12))
+        val loginTestCard = panel()
+
+loginTestCard.addView(
+    sectionTitle("LOGIN SESSION TEST")
+)
+
+loginBatchStatus = label(
+    "Percobaan: 0 / 100\nLogin sukses: 0\nLogin gagal: 0",
+    13,
+    white
+)
+
+loginTestCard.addView(loginBatchStatus)
+
+loginTestCard.addView(
+    accentButton("MULAI UJI 100 LOGIN") {
+        showLoginBatchDialog()
+    }
+)
+
+loginTestCard.addView(
+    secondaryButton("HENTIKAN UJI LOGIN") {
+        loginBatchRunner?.stop()
+    }
+)
 
         val roomCard = panel()
         roomCard.addView(sectionTitle("01  /  ROOM CONTROL"))
