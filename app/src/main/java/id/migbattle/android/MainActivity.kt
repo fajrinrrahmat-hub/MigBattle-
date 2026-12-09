@@ -1071,8 +1071,8 @@ else -> {
             }
         }
     }
-    private fun addParticipant(name: String) {
-
+    
+private fun addParticipant(name: String) {
     val clean = name.trim().removePrefix("@")
 
     if (clean.isBlank()) return
@@ -1082,24 +1082,19 @@ else -> {
     val key = clean.lowercase()
 
     ui.post {
-
         if (!::participantList.isInitialized) return@post
-
         if (roomParticipants.containsKey(key)) return@post
 
         roomParticipants[key] = clean
 
         val row = TextView(this).apply {
-
             text = "  >  $clean"
             textSize = 14f
             setTextColor(cyan)
 
             setPadding(
-                dp(10),
-                dp(12),
-                dp(10),
-                dp(12)
+                dp(10), dp(12),
+                dp(10), dp(12)
             )
 
             isClickable = true
@@ -1108,20 +1103,29 @@ else -> {
             background = GradientDrawable().apply {
                 setColor(Color.rgb(9, 20, 36))
                 cornerRadius = dp(8).toFloat()
-                setStroke(
-                    dp(1),
-                    Color.rgb(35, 75, 105)
-                )
+                setStroke(dp(1), Color.rgb(35, 75, 105))
             }
 
             setOnClickListener {
-    addKickTarget(clean)
+                addKickTarget(clean)
+            }
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        params.topMargin = dp(5)
+        participantList.addView(row, params)
+
+        participantCountLabel.text =
+            "${roomParticipants.size} USER TERDETEKSI"
+    }
 }
-            
 
-        private fun addKickTarget(username: String) {
+private fun addKickTarget(username: String) {
     val clean = username.trim().removePrefix("@")
-
     if (clean.isBlank()) return
 
     val key = clean.lowercase()
@@ -1132,18 +1136,14 @@ else -> {
     }
 
     selectedKickTargets[key] = clean
-
     renderKickTargets()
-
     toast("Target ditambahkan: $clean")
 }
-
 
 private fun removeKickTarget(username: String) {
     selectedKickTargets.remove(username.lowercase())
     renderKickTargets()
 }
-
 
 private fun renderKickTargets() {
     if (!::targetList.isInitialized) return
@@ -1151,17 +1151,10 @@ private fun renderKickTargets() {
     targetList.removeAllViews()
 
     selectedKickTargets.values.forEachIndexed { index, username ->
-
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-
-            setPadding(
-                dp(8),
-                dp(5),
-                dp(8),
-                dp(5)
-            )
+            setPadding(dp(8), dp(5), dp(8), dp(5))
 
             background = GradientDrawable().apply {
                 setColor(Color.rgb(9, 20, 36))
@@ -1170,15 +1163,8 @@ private fun renderKickTargets() {
             }
         }
 
-        val nameLabel = label(
-            "${index + 1}. $username",
-            13,
-            cyan,
-            true
-        )
-
         row.addView(
-            nameLabel,
+            label("${index + 1}. $username", 13, cyan, true),
             LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1198,7 +1184,6 @@ private fun renderKickTargets() {
         )
 
         params.topMargin = dp(5)
-
         targetList.addView(row, params)
     }
 
@@ -1207,6 +1192,7 @@ private fun renderKickTargets() {
             "${selectedKickTargets.size} TARGET DIPILIH"
     }
 }
+
 
 private fun clearParticipants(room: String) {
 
@@ -1374,6 +1360,58 @@ private fun extractParticipantNames(
         }
     }
 }
+    
+private fun kickAllSelectedTargets() {
+    val room = roomInput.text.toString().trim()
+
+    if (room.isBlank()) {
+        toast("Isi nama room terlebih dahulu.")
+        return
+    }
+
+    if (selectedKickTargets.isEmpty()) {
+        toast("Pilih target dari ROOM USER LIST.")
+        return
+    }
+
+    val account = accounts.firstOrNull {
+        it.connected &&
+            it.canKick &&
+            room in it.joinedRooms
+    }
+
+    if (account == null) {
+        toast("Tidak ada akun dengan izin rooms.kick di room ini.")
+        return
+    }
+
+    val targets = selectedKickTargets.values.toList()
+
+    AlertDialog.Builder(this)
+        .setTitle("KONFIRMASI KICK ALL")
+        .setMessage(
+            "Proses vote-kick untuk ${targets.size} target?\n\n" +
+                targets.joinToString("\n") { "- $it" }
+        )
+        .setNegativeButton("BATAL", null)
+        .setPositiveButton("LANJUTKAN") { _, _ ->
+            targets.forEachIndexed { index, username ->
+                Handler(Looper.getMainLooper()).postDelayed({
+                    send(
+                        account,
+                        JSONObject()
+                            .put("type", "room.kick")
+                            .put("room", room)
+                            .put("target_username", username)
+                    )
+                }, index * 700L)
+            }
+
+            toast("Permintaan untuk ${targets.size} target diproses.")
+        }
+        .show()
+}
+
     private fun sendParticipants(account: Account, room: String) {
         send(
             account,
