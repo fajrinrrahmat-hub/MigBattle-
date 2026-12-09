@@ -955,8 +955,8 @@ private fun startBattleTimer() {
         val input = EditText(this).apply {
             hint = "USERNAME $i"
             setSingleLine(true)
-            setTextColor(white)
-            setHintTextColor(Color.GRAY)
+            setTextColor(BLACK)
+            setHintTextColor(Color.BLACK)
         }
 
         usernameInputs.add(input)
@@ -968,8 +968,8 @@ private fun startBattleTimer() {
     val passwordInput = EditText(this).apply {
         hint = "PASSWORD BERSAMA"
         setSingleLine(true)
-        setTextColor(white)
-        setHintTextColor(Color.GRAY)
+        setTextColor(RED)
+        setHintTextColor(Color.RED)
         inputType = InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_VARIATION_PASSWORD
     }
