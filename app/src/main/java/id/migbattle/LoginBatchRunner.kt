@@ -3,7 +3,11 @@ package id.migbattle.android
 
 import android.os.Handler
 import android.os.Looper
-import okhttp3.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -11,9 +15,11 @@ class LoginBatchRunner(
     private val onProgress: (Int, Int, Int, Boolean) -> Unit,
     private val onFinished: (Int, Int, Int, Boolean) -> Unit
 ) {
-    private val maxAttempts = 100
-    private val delayBetweenAttempts = 5000L
-    private val timeoutMs = 15000L
+    companion object {
+        private const val MAX_ATTEMPTS = 5
+        private const val DELAY_MS = 5000L
+        private const val TIMEOUT_MS = 15000L
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val client = OkHttpClient.Builder()
@@ -23,6 +29,8 @@ class LoginBatchRunner(
     private var username = ""
     private var password = ""
     private var socket: WebSocket? = null
+    private var timeoutTask: Runnable? = null
+    private var nextTask: Runnable? = null
 
     private var attempts = 0
     private var success = 0
@@ -30,80 +38,90 @@ class LoginBatchRunner(
     private var running = false
     private var handled = false
     private var stoppedByServer = false
+    private var finished = false
+    private var attemptId = 0
 
     fun start(user: String, pass: String) {
-        if (running || user.isBlank() || pass.isBlank()) return
+        handler.post {
+            if (running || user.isBlank() || pass.isBlank()) return@post
 
-        username = user
-        password = pass
-        attempts = 0
-        success = 0
-        failed = 0
-        stoppedByServer = false
-        running = true
+            username = user
+            password = pass
+            attempts = 0
+            success = 0
+            failed = 0
+            stoppedByServer = false
+            finished = false
+            running = true
 
-        nextAttempt()
+            nextAttempt()
+        }
     }
 
     fun stop() {
-        if (!running) return
+        handler.post {
+            if (!running) return@post
 
-        running = false
-        handler.removeCallbacksAndMessages(null)
-        socket?.close(1000, "test stopped")
-        socket = null
-
-        onFinished(attempts, success, failed, stoppedByServer)
+            running = false
+            cancelTasks()
+            socket?.close(1000, "test stopped")
+            socket = null
+            finish()
+        }
     }
 
     private fun nextAttempt() {
         if (!running) return
 
-        if (attempts >= maxAttempts) {
+        if (attempts >= MAX_ATTEMPTS) {
             finish()
             return
         }
 
         attempts++
+        attemptId++
+
+        val currentId = attemptId
         handled = false
+        var authSent = false
+
         update()
 
-        val ws = client.newWebSocket(
-            Request.Builder()
-                .url("wss://developer.mig33.id/developer/ws")
-                .build(),
-            object : WebSocketListener() {
+        val listener = object : WebSocketListener() {
 
-                override fun onMessage(
-                    webSocket: WebSocket,
-                    text: String
-                ) {
-                    if (!running || handled) return
-
-                    val msg = try {
-                        JSONObject(text)
-                    } catch (_: Exception) {
-                        return
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                handler.post {
+                    if (!isCurrent(webSocket, currentId) || handled) {
+                        return@post
                     }
 
-                    when (msg.optString("type")) {
+                    val message = try {
+                        JSONObject(text)
+                    } catch (_: Exception) {
+                        return@post
+                    }
+
+                    when (message.optString("type")) {
                         "auth.required" -> {
+                            if (authSent) return@post
+                            authSent = true
+
                             val login = JSONObject()
                                 .put("type", "developer.login")
                                 .put("username", username)
                                 .put("password", password)
 
                             if (!webSocket.send(login.toString())) {
-                                complete(false)
+                                complete(webSocket, currentId, false)
                             }
                         }
 
                         "session.ready" -> {
-                            complete(true)
+                            complete(webSocket, currentId, true)
                         }
 
                         "error", "auth.failed", "login.failed" -> {
-                            val detail = msg.toString().lowercase()
+                            val detail = message.toString().lowercase()
 
                             val stop = listOf(
                                 "rate",
@@ -118,66 +136,113 @@ class LoginBatchRunner(
                                 "unauthorized"
                             ).any { detail.contains(it) }
 
-                            complete(false, stop)
+                            complete(webSocket, currentId, false, stop)
                         }
                     }
                 }
+            }
 
-                override fun onFailure(
-                    webSocket: WebSocket,
-                    t: Throwable,
-                    response: Response?
-                ) {
-                    if (!handled) complete(false)
-                }
-
-                override fun onClosed(
-                    webSocket: WebSocket,
-                    code: Int,
-                    reason: String
-                ) {
-                    if (!handled) complete(false)
+            override fun onFailure(
+                webSocket: WebSocket,
+                t: Throwable,
+                response: Response?
+            ) {
+                handler.post {
+                    if (isCurrent(webSocket, currentId) && !handled) {
+                        complete(webSocket, currentId, false)
+                    }
                 }
             }
+
+            override fun onClosed(
+                webSocket: WebSocket,
+                code: Int,
+                reason: String
+            ) {
+                handler.post {
+                    if (isCurrent(webSocket, currentId) && !handled) {
+                        complete(webSocket, currentId, false)
+                    }
+                }
+            }
+        }
+
+        val newSocket = client.newWebSocket(
+            Request.Builder()
+                .url("wss://developer.mig33.id/developer/ws")
+                .build(),
+            listener
         )
 
-        socket = ws
+        socket = newSocket
 
-        handler.postDelayed({
-            if (running && !handled) {
-                complete(false)
+        val timeout = Runnable {
+            if (running && currentId == attemptId && !handled) {
+                complete(newSocket, currentId, false)
             }
-        }, timeoutMs)
+        }
+
+        timeoutTask = timeout
+        handler.postDelayed(timeout, TIMEOUT_MS)
+    }
+
+    private fun isCurrent(webSocket: WebSocket, id: Int): Boolean {
+        return running &&
+            id == attemptId &&
+            socket === webSocket
     }
 
     private fun complete(
+        webSocket: WebSocket,
+        id: Int,
         isSuccess: Boolean,
         stopByServer: Boolean = false
     ) {
-        if (!running || handled) return
+        if (!isCurrent(webSocket, id) || handled) return
 
         handled = true
-        handler.removeCallbacksAndMessages(null)
 
-        if (isSuccess) success++ else failed++
+        timeoutTask?.let(handler::removeCallbacks)
+        timeoutTask = null
+
+        if (isSuccess) {
+            success++
+        } else {
+            failed++
+        }
 
         if (stopByServer) {
             stoppedByServer = true
             running = false
         }
 
-        socket?.close(1000, "attempt completed")
-        socket = null
+        webSocket.close(1000, "attempt completed")
+
+        if (socket === webSocket) {
+            socket = null
+        }
 
         update()
 
         if (running) {
-            handler.postDelayed({
+            val task = Runnable {
+                nextTask = null
                 nextAttempt()
-            }, delayBetweenAttempts)
+            }
+
+            nextTask = task
+            handler.postDelayed(task, DELAY_MS)
         } else {
             finish()
         }
+    }
+
+    private fun cancelTasks() {
+        timeoutTask?.let(handler::removeCallbacks)
+        nextTask?.let(handler::removeCallbacks)
+
+        timeoutTask = null
+        nextTask = null
     }
 
     private fun update() {
@@ -185,16 +250,26 @@ class LoginBatchRunner(
     }
 
     private fun finish() {
+        if (finished) return
+
+        finished = true
         running = false
+
+        cancelTasks()
+
         socket?.close(1000, "test finished")
         socket = null
 
         update()
+
         onFinished(
             attempts,
             success,
             failed,
             stoppedByServer
         )
+
+        username = ""
+        password = ""
     }
 }
