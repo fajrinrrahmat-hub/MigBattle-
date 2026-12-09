@@ -39,119 +39,95 @@ class MainActivity : AppCompatActivity() {
     // Kode MainActivity lainnya tetap dipertahankan
 
 
+
+private var connectionCheckRunning = false
+
 private fun showLoginBatchDialog() {
     if (accounts.isEmpty()) {
         toast("Tambahkan akun terlebih dahulu.")
         return
     }
 
-    if (loginBatchRunner != null) {
-        toast("Uji login sedang berjalan.")
+    if (connectionCheckRunning) {
+        toast("Pemeriksaan koneksi sedang berjalan.")
         return
     }
 
     val names = accounts.map { it.username }.toTypedArray()
 
     AlertDialog.Builder(this)
-        .setTitle("PILIH AKUN UNTUK UJI LOGIN")
+        .setTitle("PILIH AKUN UTAMA")
         .setItems(names) { _, index ->
             val account = accounts.getOrNull(index) ?: return@setItems
-            val wasConnected = account.connected || account.socket != null
-
-            val message = if (wasConnected) {
-                "Akun ${account.username} sedang ONLINE.\n\n" +
-                "Koneksi utama akan diputus sementara untuk pengujian. " +
-                "Setelah selesai, kamu dapat menyambungkannya kembali.\n\nLanjutkan?"
-            } else {
-                "Jalankan maksimal 5 percobaan login secara berurutan " +
-                "dengan jeda 5 detik?\n\nPengujian berhenti jika server membatasi login."
-            }
 
             AlertDialog.Builder(this)
-                .setTitle("UJI 5 LOGIN")
-                .setMessage(message)
+                .setTitle("PERIKSA KONEKSI 5X")
+                .setMessage(
+                    "Periksa status koneksi akun ${account.username} " +
+                    "sebanyak 5 kali dengan jeda 5 detik?\n\n" +
+                    "Koneksi utama tidak akan diputus dan tidak akan " +
+                    "melakukan login ulang."
+                )
                 .setNegativeButton("BATAL", null)
-                .setPositiveButton("MULAI UJI") { _, _ ->
+                .setPositiveButton("MULAI") { _, _ ->
 
-                    if (wasConnected) {
-                        account.manualClose = true
-                        account.socket?.close(
-                            1000,
-                            "temporary disconnect for login test"
-                        )
+                    connectionCheckRunning = true
 
-                        account.socket = null
-                        account.connected = false
-                        account.pendingJoinRoom = null
-                        account.pendingLeaveRoom = null
-
-                        setStatus(
-                            account,
-                            "DIPUTUS SEMENTARA - UJI LOGIN",
-                            orange
-                        )
-
-                        refreshCounts()
-                        log("${account.username}: sesi utama diputus sementara.")
-                    }
+                    var total = 0
+                    var online = 0
+                    var offline = 0
 
                     loginBatchStatus.text =
-                        "Menyiapkan pengujian...\n" +
-                        "Percobaan: 0 / 5\n" +
-                        "Login sukses: 0\n" +
-                        "Login gagal: 0"
+                        "PEMERIKSAAN KONEKSI DIMULAI\n" +
+                        "Pemeriksaan: 0 / 5\n" +
+                        "Terhubung: 0\n" +
+                        "Terputus: 0"
 
-                    val startTest = {
-                        val runner = LoginBatchRunner(
-                            onProgress = { total, success, failed, running ->
-                                loginBatchStatus.text =
-                                    "Percobaan: $total / 5\n" +
-                                    "Login sukses: $success\n" +
-                                    "Login gagal: $failed\n" +
-                                    "Status: ${if (running) "BERJALAN" else "SELESAI"}"
-                            },
-                            onFinished = { total, success, failed, stopped ->
-                                loginBatchStatus.text =
-                                    "HASIL UJI LOGIN\n" +
-                                    "Percobaan: $total / 5\n" +
-                                    "Sukses: $success\n" +
-                                    "Gagal: $failed\n" +
-                                    "Dihentikan server: $stopped"
+                    fun checkNext() {
+                        if (isFinishing || isDestroyed) {
+                            connectionCheckRunning = false
+                            return
+                        }
 
-                                loginBatchRunner = null
+                        total++
 
-                                log(
-                                    "${account.username}: uji selesai. " +
-                                    "Percobaan $total, sukses $success, gagal $failed."
-                                )
+                        val isConnected =
+                            account.connected && account.socket != null
 
-                                if (wasConnected && !isFinishing && !isDestroyed) {
-                                    AlertDialog.Builder(this)
-                                        .setTitle("UJI LOGIN SELESAI")
-                                        .setMessage(
-                                            "Sambungkan kembali akun " +
-                                            "${account.username}?"
-                                        )
-                                        .setNegativeButton("NANTI", null)
-                                        .setPositiveButton("SAMBUNGKAN KEMBALI") { _, _ ->
-                                            account.manualClose = false
-                                            account.retryCount = 0
-                                            openSocket(account)
-                                        }
-                                        .show()
-                                }
-                            }
-                        )
+                        if (isConnected) {
+                            online++
+                        } else {
+                            offline++
+                        }
 
-                        loginBatchRunner = runner
-                        runner.start(account.username, account.password)
+                        loginBatchStatus.text =
+                            "PEMERIKSAAN KONEKSI\n" +
+                            "Akun: ${account.username}\n" +
+                            "Pemeriksaan: $total / 5\n" +
+                            "Terhubung: $online\n" +
+                            "Terputus: $offline\n" +
+                            "Status terakhir: " +
+                            if (isConnected) "TERHUBUNG" else "TERPUTUS"
+
+                        if (total < 5) {
+                            ui.postDelayed(
+                                { checkNext() },
+                                5000L
+                            )
+                        } else {
+                            connectionCheckRunning = false
+
+                            loginBatchStatus.text +=
+                                "\n\nPEMERIKSAAN SELESAI"
+                            
+                            log(
+                                "${account.username}: pemeriksaan koneksi " +
+                                "selesai. Terhubung $online, terputus $offline."
+                            )
+                        }
                     }
 
-                    if (wasConnected) {
-                        ui.postDelayed({ startTest() }, 1000L)
-                    } else {
-                        startTest()
-                    }
+                    checkNext()
                 }
                 .show()
         }
@@ -497,14 +473,13 @@ loginTestCard.addView(
 )
 
 loginBatchStatus = label(
-    "LOGIN UTAMA BELUM DIMULAI\n" +
-    "Percobaan: 0 / 5\n" +
-    "Login sukses: 0\n" +
-    "Login gagal: 0",
+    "PEMERIKSAAN KONEKSI BELUM DIMULAI\n" +
+    "Pemeriksaan: 0 / 5\n" +
+    "Terhubung: 0\n" +
+    "Terputus: 0",
     13,
     white
 )
-
 loginTestCard.addView(loginBatchStatus)
 
 loginTestCard.addView(
