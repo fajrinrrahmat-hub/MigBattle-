@@ -516,8 +516,6 @@ loginTestCard.addView(
 page.addView(loginTestCard)
 page.addView(space(12))
 
-val roomCard = panel()
-
 
         val roomCard = panel()
         roomCard.addView(sectionTitle("01  /  ROOM CONTROL"))
