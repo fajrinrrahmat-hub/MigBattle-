@@ -489,6 +489,7 @@ private var participantRoom: String = ""
         
 
 
+
 val loginTestCard = panel()
 
 loginTestCard.addView(
@@ -514,24 +515,6 @@ loginTestCard.addView(
 
 page.addView(loginTestCard)
 page.addView(space(12))
-
-loginTestCard.addView(loginBatchStatus)
-
-loginTestCard.addView(
-    accentButton("LOGIN UTAMA + TEST 5X") {
-        showLoginBatchDialog()
-    }
-)
-
-loginTestCard.addView(
-    secondaryButton("HENTIKAN UJI LOGIN") {
-        loginBatchRunner?.stop()
-    }
-)
-
-page.addView(loginTestCard)
-page.addView(space(12))
-
 
         val roomCard = panel()
         roomCard.addView(sectionTitle("01  /  ROOM CONTROL"))
