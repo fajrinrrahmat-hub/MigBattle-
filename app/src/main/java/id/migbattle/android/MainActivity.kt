@@ -1143,6 +1143,76 @@ class MainActivity : Activity() {
         ).takeLast(2500)
     }
 
+private fun panel(): LinearLayout {
+    return LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+
+        background = GradientDrawable().apply {
+            setColor(panelColor)
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), Color.rgb(35, 75, 105))
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, dp(8), 0, dp(8))
+        layoutParams = params
+    }
+}
+
+private fun sectionTitle(value: String): TextView {
+    return TextView(this).apply {
+        text = value
+        textSize = 15f
+        setTextColor(cyan)
+        typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, 0, 0, dp(12))
+    }
+}
+
+private fun accentButton(
+    value: String,
+    action: () -> Unit
+): Button {
+    return Button(this).apply {
+        text = value
+        isAllCaps = false
+        textSize = 13f
+        setTextColor(Color.rgb(5, 15, 28))
+        typeface = Typeface.DEFAULT_BOLD
+
+        background = GradientDrawable().apply {
+            setColor(cyan)
+            cornerRadius = dp(12).toFloat()
+        }
+
+        setOnClickListener { action() }
+    }
+}
+
+private fun secondaryButton(
+    value: String,
+    action: () -> Unit
+): Button {
+    return Button(this).apply {
+        text = value
+        isAllCaps = false
+        textSize = 13f
+        setTextColor(white)
+
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(25, 43, 67))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), cyan)
+        }
+
+        setOnClickListener { action() }
+    }
+}
+
     private fun basePage() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(24), dp(24), dp(24), dp(24))
