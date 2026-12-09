@@ -2,6 +2,7 @@ package id.migbattle.android
 
 import android.app.Activity
 import android.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -379,8 +380,6 @@ private var participantRoom: String = ""
 
     private fun renderMain() {
         
-
-page.addView(loginTestCard)
         val page = basePage()
         page.gravity = Gravity.TOP
 
@@ -446,6 +445,8 @@ loginTestCard.addView(
         loginBatchRunner?.stop()
     }
 )
+page.addView(loginTestCard)
+page.addView(space(12))
 
         val roomCard = panel()
         roomCard.addView(sectionTitle("01  /  ROOM CONTROL"))
