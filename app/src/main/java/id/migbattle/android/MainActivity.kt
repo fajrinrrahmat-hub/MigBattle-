@@ -349,16 +349,53 @@ class MainActivity : Activity() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 ui.post { handleServerMessage(account, webSocket, text) }
             }
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                ui.post {
-                    account.connected = false
-                    account.socket = null
-                    setStatus(account, "鈼� GAGAL: ${t.message ?: "koneksi"}", orange)
-                    refreshCounts()
-                    log("${account.username}: koneksi gagal.")
-                    scheduleReconnect(account)
-                }
-            }
+            override fun onFailure(
+    webSocket: WebSocket,
+    t: Throwable,
+    response: Response?
+) {
+    ui.post {
+        if (account.socket != null && account.connected) return
+
+        account.connected = false
+        account.socket = null
+
+        setStatus(
+            account,
+            "GAGAL: ${t.message ?: "koneksi"}",
+            orange
+        )
+
+        refreshCounts()
+        log("${account.username}: koneksi gagal: ${t.message}")
+
+        if (!account.manualClose) {
+            scheduleReconnect(account)
+        }
+    }
+}
+
+override fun onClosed(
+    webSocket: WebSocket,
+    code: Int,
+    reason: String
+) {
+    ui.post {
+        if (account.socket !== webSocket) return@post
+
+        account.connected = false
+        account.socket = null
+
+        setStatus(account, "TERPUTUS", orange)
+        refreshCounts()
+
+        log("${account.username}: WebSocket ditutup: $code $reason")
+
+        if (!account.manualClose) {
+            scheduleReconnect(account)
+        }
+    }
+}
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 ui.post {
                     account.connected = false
@@ -427,35 +464,67 @@ log("DEBUG DEVELOPER: ${developer ?: "DATA DEVELOPER TIDAK ADA"}")
             "room.participants.result" -> log("${account.username}: hasil peserta: ${message.toString().take(900)}")
             "room.kick.queued" -> log("${account.username}: vote-kick masuk antrean. ${message.toString().take(250)}")
             "error" -> {
-                val error = message.optJSONObject("data")?.optString("error") ?: "unknown_error"
-                log("${account.username}: API error $error")
-                if (error == "developer_login_failed") {
-                    account.manualClose = true
-                    account.connected = false
-                    account.socket?.close(1000, "invalid credentials")
-                    setStatus(account, "鈼� LOGIN DITOLAK 鈥� PERIKSA PASSWORD", orange)
-                    refreshCounts()
+                "error" -> {
+    log("${account.username}: SERVER RESPONSE: ${message}")
                 }
-            }
             else -> log("${account.username}: ${message.toString().take(300)}")
         }
     }
 
     private fun enterRoom() {
-        val room = roomInput.text.toString().trim()
-        if (room.isBlank()) { toast("Masukkan nama room."); return }
-        val ready = accounts.filter { it.connected && it.canJoin }
-        if (ready.isEmpty()) {
-            toast("Tidak ada akun online dengan izin rooms.join.")
-            return
-        }
-        ready.forEach { account ->
-            send(account, JSONObject().put("type", "room.join").put("room", room))
-        }
-        log("Perintah ENTER ROOM $room dikirim.")
+    val room = roomInput.text.toString().trim()
+
+    if (room.isBlank()) {
+        toast("Masukkan nama room.")
+        return
     }
 
-    private fun leaveRoom() {
+    if (accounts.isEmpty()) {
+        toast("Belum ada akun.")
+        return
+    }
+
+    var sent = 0
+
+    accounts.forEach { account ->
+
+        val ws = account.socket
+
+        if (!account.connected || ws == null) {
+            log("${account.username}: koneksi tidak aktif.")
+            return@forEach
+        }
+
+        if (!account.canJoin) {
+            log("${account.username}: izin rooms.join tidak tersedia.")
+            return@forEach
+        }
+
+        if (room in account.joinedRooms) {
+            log("${account.username}: sudah berada di room $room.")
+            return@forEach
+        }
+
+        val request = JSONObject()
+            .put("type", "room.join")
+            .put("room", room)
+
+        try {
+            if (ws.send(request.toString())) {
+                sent++
+                log("${account.username}: permintaan JOIN dikirim ke server.")
+            } else {
+                log("${account.username}: pengiriman JOIN gagal.")
+            }
+        } catch (e: Exception) {
+            log("${account.username}: JOIN ERROR ${e.message}")
+        }
+    }
+
+    log("Total perintah JOIN terkirim: $sent")
+}
+
+     fun leaveRoom() {
         val room = roomInput.text.toString().trim()
         if (room.isBlank()) { toast("Masukkan nama room."); return }
         val ready = accounts.filter {
@@ -522,14 +591,27 @@ log("DEBUG DEVELOPER: ${developer ?: "DATA DEVELOPER TIDAK ADA"}")
         else log("${account.username}: pesan gagal dikirim.")
     }
 
-    private fun pingLoop(account: Account) {
-        ui.postDelayed({
-            if (account.connected && account.socket != null && !account.manualClose) {
-                account.socket?.send(JSONObject().put("type", "ping").toString())
-                pingLoop(account)
-            }
-        }, 40_000)
-    }
+    private fun pingLoop(account: Account, ws: WebSocket) {
+    ui.postDelayed({
+        if (account.manualClose ||
+            !account.connected ||
+            account.socket !== ws
+        ) {
+            return@postDelayed
+        }
+
+        val success = ws.send(
+            JSONObject().put("type", "ping").toString()
+        )
+
+        if (success) {
+            pingLoop(account, ws)
+        } else {
+            log("${account.username}: pengiriman PING gagal.")
+            ws.close(1001, "ping failed")
+        }
+    }, 40_000)
+}
 
     private fun scheduleReconnect(account: Account) {
         if (account.manualClose || account.retryCount >= 5) return
