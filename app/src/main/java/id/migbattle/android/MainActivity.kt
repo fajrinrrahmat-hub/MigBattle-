@@ -571,12 +571,14 @@ fun addNavButton(
     icon: String,
     action: () -> Unit
 ) {
+    val gold = Color.rgb(255, 193, 7)
+
     val button = secondaryButton("$icon\n$title", action).apply {
         textSize = 11f
         minWidth = 0
         minimumWidth = 0
         isAllCaps = false
-        setTextColor(Color.BLACK)
+        setTextColor(gold)
         gravity = Gravity.CENTER
         maxLines = 2
         setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -602,7 +604,7 @@ addNavButton("MULTI ID", "♟") {
     selectTab(multiPage)
 }
 
-addNavButton("ETERNAL WAR", "🔫") {
+addNavButton("ETERNAL WAR", "⚔") {
     selectTab(warPage)
 }
 
