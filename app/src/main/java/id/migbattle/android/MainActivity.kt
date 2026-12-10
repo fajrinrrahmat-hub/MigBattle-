@@ -533,84 +533,82 @@ private fun renderMain() {
 
 
     // TAB NAVIGATION
-    val navScroll = HorizontalScrollView(this).apply {
-        isHorizontalScrollBarEnabled = false
+val nav = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER
+}
+
+root.addView(
+    nav,
+    LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        dp(58)
+    )
+)
+
+val commandPage = basePage()
+val multiPage = basePage()
+val warPage = basePage()
+val systemPage = basePage()
+
+val pages = listOf(
+    commandPage,
+    multiPage,
+    warPage,
+    systemPage
+)
+
+fun selectTab(selected: LinearLayout) {
+    pages.forEach {
+        it.visibility =
+            if (it === selected) View.VISIBLE
+            else View.GONE
+    }
+}
+
+fun addNavButton(
+    title: String,
+    icon: String,
+    action: () -> Unit
+) {
+    val button = secondaryButton("$icon\n$title", action).apply {
+        textSize = 11f
+        minWidth = 0
+        minimumWidth = 0
+        isAllCaps = false
+        setTextColor(Color.BLACK)
+        gravity = Gravity.CENTER
+        maxLines = 2
+        setPadding(dp(2), dp(4), dp(2), dp(4))
     }
 
-    val nav = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-    }
-
-    navScroll.addView(nav)
-
-    root.addView(
-        navScroll,
+    nav.addView(
+        button,
         LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-    )
-
-    val commandPage = basePage()
-    val multiPage = basePage()
-    val warPage = basePage()
-    val systemPage = basePage()
-
-    val pages = listOf(
-        commandPage,
-        multiPage,
-        warPage,
-        systemPage
-    )
-
-    fun selectTab(selected: LinearLayout) {
-        pages.forEach {
-            it.visibility =
-                if (it === selected) View.VISIBLE
-                else View.GONE
+            0,
+            dp(52),
+            1f
+        ).apply {
+            setMargins(dp(3), dp(2), dp(3), dp(2))
         }
-    }
+    )
+}
 
-    fun addNavButton(
-        title: String,
-        action: () -> Unit
-    ) {
-        val button = secondaryButton(title, action).apply {
-            textSize = 10f
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(dp(2), dp(6), dp(2), dp(6))
-        }
+addNavButton("COMMAND", "C") {
+    selectTab(commandPage)
+}
 
-        nav.addView(
-            button,
-            LinearLayout.LayoutParams(
-                0,
-                dp(44),
-                1f
-            ).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
-            }
-        )
-    }
+addNavButton("MULTI ID", "♟") {
+    selectTab(multiPage)
+}
 
-    addNavButton("COMMAND") {
-        selectTab(commandPage)
-    }
+addNavButton("ETERNAL WAR", "🔫") {
+    selectTab(warPage)
+}
 
-    addNavButton("MULTI ID") {
-        selectTab(multiPage)
-    }
-
-    addNavButton("ETERNAL WAR") {
-        selectTab(warPage)
-    }
-
-    addNavButton("SYSTEM") {
-        selectTab(systemPage)
-    }
-
-
+addNavButton("SYSTEM", "⚙") {
+    selectTab(systemPage)
+}
     // =================================
     // COMMAND CENTER
     // =================================
