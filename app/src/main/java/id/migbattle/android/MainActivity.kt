@@ -531,61 +531,83 @@ private fun renderMain() {
     )
     root.addView(stats)
 
-    // TAB NAVIGATION
-    val navScroll = HorizontalScrollView(this).apply {
-        isHorizontalScrollBarEnabled = false
+    
+// TAB NAVIGATION
+val navScroll = HorizontalScrollView(this).apply {
+    isHorizontalScrollBarEnabled = false
+    fillViewport = true
+}
+
+val nav = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+}
+
+navScroll.addView(
+    nav,
+    HorizontalScrollView.LayoutParams(
+        HorizontalScrollView.LayoutParams.MATCH_PARENT,
+        HorizontalScrollView.LayoutParams.WRAP_CONTENT
+    )
+)
+
+root.addView(navScroll)
+
+val commandPage = basePage()
+val multiPage = basePage()
+val warPage = basePage()
+val systemPage = basePage()
+
+val pages = listOf(
+    commandPage,
+    multiPage,
+    warPage,
+    systemPage
+)
+
+fun selectTab(selected: LinearLayout) {
+    pages.forEach {
+        it.visibility =
+            if (it === selected) View.VISIBLE
+            else View.GONE
+    }
+}
+
+fun addNavButton(title: String, action: () -> Unit) {
+    val button = secondaryButton(title, action).apply {
+        textSize = 10f
+        minWidth = 0
+        minimumWidth = 0
+        setPadding(dp(2), dp(8), dp(2), dp(8))
     }
 
-    val nav = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-    }
-
-    navScroll.addView(nav)
-    root.addView(navScroll)
-
-    val commandPage = basePage()
-    val multiPage = basePage()
-    val warPage = basePage()
-    val systemPage = basePage()
-
-    val pages = listOf(
-        commandPage,
-        multiPage,
-        warPage,
-        systemPage
-    )
-
-    fun selectTab(selected: LinearLayout) {
-        pages.forEach {
-            it.visibility =
-                if (it === selected) View.VISIBLE
-                else View.GONE
-        }
-    }
-
     nav.addView(
-        secondaryButton("COMMAND") {
-            selectTab(commandPage)
+        button,
+        LinearLayout.LayoutParams(
+            0,
+            dp(44),
+            1f
+        ).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
         }
     )
+}
 
-    nav.addView(
-        secondaryButton("MULTI ID") {
-            selectTab(multiPage)
-        }
-    )
+addNavButton("COMMAND") {
+    selectTab(commandPage)
+}
 
-    nav.addView(
-        secondaryButton("ETERNAL WAR") {
-            selectTab(warPage)
-        }
-    )
+addNavButton("MULTI ID") {
+    selectTab(multiPage)
+}
 
-    nav.addView(
-        secondaryButton("SYSTEM") {
-            selectTab(systemPage)
-        }
-    )
+addNavButton("ETERNAL WAR") {
+    selectTab(warPage)
+}
+
+addNavButton("SYSTEM") {
+    selectTab(systemPage)
+}
+
 
     // =================================
     // COMMAND CENTER
