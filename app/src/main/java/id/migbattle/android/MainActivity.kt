@@ -1865,6 +1865,7 @@ private fun extractParticipantNames(
     }
 }
     
+
 private fun kickAllSelectedTargets() {
     val room = roomInput.text.toString().trim()
 
@@ -1873,29 +1874,64 @@ private fun kickAllSelectedTargets() {
         return
     }
 
-    if (selectedKickTargets.isEmpty()) {
+    // Ambil hanya target yang dipilih.
+    val targets = selectedKickTargets.values
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .distinctBy { it.lowercase() }
+
+    if (targets.isEmpty()) {
         toast("Pilih target dari ROOM USER LIST.")
         return
     }
 
-    // Gunakan satu sesi akun yang benar-benar online dan memiliki izin server.
-    // Tombol langsung mengirim vote tanpa dialog konfirmasi tambahan.
-    val account = accounts.firstOrNull {
-        it.connected &&
-            it.canKick &&
-            room in it.joinedRooms
+    // Semua akun yang memenuhi izin dan status room.
+    val eligibleAccounts = accounts.filter { account ->
+        account.connected &&
+        account.socket != null &&
+        account.canKick &&
+        room in account.joinedRooms
     }
 
-    if (account == null) {
-        toast("Tidak ada akun online dengan izin rooms.kick di room ini.")
+    if (eligibleAccounts.isEmpty()) {
+        toast("Tidak ada akun dengan izin rooms.kick di room ini.")
         return
     }
 
-    val targets = selectedKickTargets.values.toList()
+    val totalVotes = eligibleAccounts.size * targets.size
 
-    targets.forEachIndexed { index, username ->
-        ui.postDelayed({
-            if (!isFinishing && !isDestroyed) {
+    log(
+        "KICK ALL DIMULAI: ${eligibleAccounts.size} akun, " +
+        "${targets.size} target."
+    )
+
+    eligibleAccounts.forEachIndexed { accountIndex, account ->
+
+        targets.forEachIndexed { targetIndex, username ->
+
+            val delayMs =
+                targetIndex * 700L + accountIndex * 120L
+
+            ui.postDelayed({
+
+                if (isFinishing || isDestroyed) {
+                    return@postDelayed
+                }
+
+                val stillEligible =
+                    account.connected &&
+                    account.socket != null &&
+                    account.canKick &&
+                    room in account.joinedRooms
+
+                if (!stillEligible) {
+                    log(
+                        "${account.username}: vote dilewati, " +
+                        "koneksi atau izin tidak tersedia."
+                    )
+                    return@postDelayed
+                }
+
                 send(
                     account,
                     JSONObject()
@@ -1903,12 +1939,17 @@ private fun kickAllSelectedTargets() {
                         .put("room", room)
                         .put("target_username", username)
                 )
-            }
-        }, index * 700L)
+
+            }, delayMs)
+        }
     }
 
-    toast("Vote-kick dikirim untuk ${targets.size} target melalui ${account.username}.")
+    toast(
+        "KICK ALL: $totalVotes permintaan dikirim " +
+        "dari ${eligibleAccounts.size} akun."
+    )
 }
+
 
     private fun sendParticipants(account: Account, room: String) {
         send(
