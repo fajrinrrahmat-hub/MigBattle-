@@ -531,82 +531,84 @@ private fun renderMain() {
     )
     root.addView(stats)
 
-    
-// TAB NAVIGATION
-val navScroll = HorizontalScrollView(this).apply {
-    isHorizontalScrollBarEnabled = false
-    fillViewport = true
-}
 
-val nav = LinearLayout(this).apply {
-    orientation = LinearLayout.HORIZONTAL
-}
-
-navScroll.addView(
-    nav,
-    HorizontalScrollView.LayoutParams(
-        HorizontalScrollView.LayoutParams.MATCH_PARENT,
-        HorizontalScrollView.LayoutParams.WRAP_CONTENT
-    )
-)
-
-root.addView(navScroll)
-
-val commandPage = basePage()
-val multiPage = basePage()
-val warPage = basePage()
-val systemPage = basePage()
-
-val pages = listOf(
-    commandPage,
-    multiPage,
-    warPage,
-    systemPage
-)
-
-fun selectTab(selected: LinearLayout) {
-    pages.forEach {
-        it.visibility =
-            if (it === selected) View.VISIBLE
-            else View.GONE
-    }
-}
-
-fun addNavButton(title: String, action: () -> Unit) {
-    val button = secondaryButton(title, action).apply {
-        textSize = 10f
-        minWidth = 0
-        minimumWidth = 0
-        setPadding(dp(2), dp(8), dp(2), dp(8))
+    // TAB NAVIGATION
+    val navScroll = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
     }
 
-    nav.addView(
-        button,
+    val nav = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+
+    navScroll.addView(nav)
+
+    root.addView(
+        navScroll,
         LinearLayout.LayoutParams(
-            0,
-            dp(44),
-            1f
-        ).apply {
-            setMargins(dp(2), dp(2), dp(2), dp(2))
-        }
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
     )
-}
 
-addNavButton("COMMAND") {
-    selectTab(commandPage)
-}
+    val commandPage = basePage()
+    val multiPage = basePage()
+    val warPage = basePage()
+    val systemPage = basePage()
 
-addNavButton("MULTI ID") {
-    selectTab(multiPage)
-}
+    val pages = listOf(
+        commandPage,
+        multiPage,
+        warPage,
+        systemPage
+    )
 
-addNavButton("ETERNAL WAR") {
-    selectTab(warPage)
-}
+    fun selectTab(selected: LinearLayout) {
+        pages.forEach {
+            it.visibility =
+                if (it === selected) View.VISIBLE
+                else View.GONE
+        }
+    }
 
-addNavButton("SYSTEM") {
-    selectTab(systemPage)
-}
+    fun addNavButton(
+        title: String,
+        action: () -> Unit
+    ) {
+        val button = secondaryButton(title, action).apply {
+            textSize = 10f
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(2), dp(6), dp(2), dp(6))
+        }
+
+        nav.addView(
+            button,
+            LinearLayout.LayoutParams(
+                0,
+                dp(44),
+                1f
+            ).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        )
+    }
+
+    addNavButton("COMMAND") {
+        selectTab(commandPage)
+    }
+
+    addNavButton("MULTI ID") {
+        selectTab(multiPage)
+    }
+
+    addNavButton("ETERNAL WAR") {
+        selectTab(warPage)
+    }
+
+    addNavButton("SYSTEM") {
+        selectTab(systemPage)
+    }
 
 
     // =================================
