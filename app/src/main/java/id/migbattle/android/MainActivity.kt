@@ -77,6 +77,8 @@ private val REQUEST_LOAD_ACCOUNTS = 7102
 
 private var battleTimerSeconds = 60
 private var battleTimerRunnable: Runnable? = null
+    private lateinit var kickThresholdInput: EditText
+private var autoKickTriggered = false
 
 // Satu sesi login per akun, dengan 10 putaran pemeriksaan status.
 private var diagnosticRunnable: Runnable? = null
@@ -621,7 +623,16 @@ accountsCard.addView(
     )
 
     timerCard.addView(timerStatus)
+    
+kickThresholdInput = edit("Sisa detik untuk kick otomatis (1-59)", false).apply {
+    setSingleLine(true)
+    inputType = android.text.InputType.TYPE_CLASS_NUMBER
+}
 
+timerCard.addView(
+    label("AUTO KICK TRIGGER — DETIK TERSISA", 12, cyan, true)
+)
+timerCard.addView(kickThresholdInput)
     timerCard.addView(
         accentButton("START 60 SECONDS") {
             startBattleTimer()
@@ -779,26 +790,67 @@ accountsCard.addView(
     )
 }
 
-private fun startBattleTimerFromServer(
-    account: Account,
-    room: String
-) {
-    if (room !in account.joinedRooms) return
+private fun startBattleTimer() {
+    if (battleTimerRunnable != null) {
+        toast("Timer sedang berjalan.")
+        return
+    }
 
-    // Jangan menjalankan timer dua kali
-    if (battleTimerRunnable != null) return
+    val threshold = kickThresholdInput.text
+        .toString()
+        .trim()
+        .toIntOrNull()
 
-    battleTimerSeconds = 60
-    updateBattleTimer()
+    if (threshold == null || threshold !in 1..59) {
+        toast("Isi pemicu kick antara 1 sampai 59 detik.")
+        return
+    }
 
-    log(
-        "${account.username}: HAS BEEN STARTED " +
-        "TERDETEKSI DI ROOM $room"
-    )
+    if (battleTimerSeconds <= 0) {
+        battleTimerSeconds = 60
+    }
 
-    startBattleTimer()
+    autoKickTriggered = false
+
+    val tick = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) {
+                battleTimerRunnable = null
+                return
+            }
+
+            battleTimerSeconds--
+            updateBattleTimer()
+
+            // Pemicu berdasarkan DETIK TERSISA.
+            if (
+                !autoKickTriggered &&
+                battleTimerSeconds == threshold
+            ) {
+                autoKickTriggered = true
+
+                log(
+                    "AUTO KICK TERPICU: sisa waktu $threshold detik."
+                )
+
+                kickAllSelectedTargets()
+            }
+
+            if (battleTimerSeconds <= 0) {
+                battleTimerRunnable = null
+                toast("Battle timer selesai.")
+                log("ETERNAL WAR: battle timer selesai.")
+            } else {
+                ui.postDelayed(this, 1000L)
+            }
+        }
+    }
+
+    battleTimerRunnable = tick
+    ui.postDelayed(tick, 1000L)
+
+    toast("Battle timer dimulai. Pemicu: $threshold detik tersisa.")
 }
-
 private fun updateBattleTimer() {
     if (::timerStatus.isInitialized) {
         timerStatus.text = String.format(
@@ -816,7 +868,8 @@ private fun resetBattleTimer() {
 
     battleTimerRunnable = null
     battleTimerSeconds = 60
-
+    
+autoKickTriggered = false
     updateBattleTimer()
 
     toast("Timer di-reset ke 60 detik.")
