@@ -969,6 +969,42 @@ private fun resetBattleTimer() {
 
     battleTimerRunnable = null
     battleTimerSeconds = 60
+
+private fun startBattleTimerFromServer(
+    account: Account,
+    room: String
+) {
+    if (room !in account.joinedRooms) return
+    if (battleTimerRunnable != null) return
+
+    battleTimerSeconds = 60
+    updateBattleTimer()
+
+    log(
+        "${account.username}: HAS BEEN STARTED " +
+        "TERDETEKSI DI ROOM $room"
+    )
+
+    startBattleTimer(requireThreshold = false)
+}
+
+private fun updateBattleTimer() {
+    if (::timerStatus.isInitialized) {
+        timerStatus.text = String.format(
+            "%02d:%02d",
+            battleTimerSeconds / 60,
+            battleTimerSeconds % 60
+        )
+    }
+}
+
+private fun resetBattleTimer() {
+    battleTimerRunnable?.let {
+        ui.removeCallbacks(it)
+    }
+
+    battleTimerRunnable = null
+    battleTimerSeconds = 60
     autoKickTriggered = false
 
     updateBattleTimer()
@@ -1030,7 +1066,7 @@ private fun startBattleTimer(
             if (battleTimerSeconds <= 0) {
                 battleTimerRunnable = null
                 toast("Battle timer selesai.")
-                log("ETERNAL WAR: battle timer selesai.")
+                log("Battle timer selesai.")
             } else {
                 ui.postDelayed(this, 1000L)
             }
@@ -1046,7 +1082,6 @@ private fun startBattleTimer(
         toast("Timer otomatis dari server dimulai.")
     }
 }
-
 
         private fun showAddAccount() {
     if (accounts.size >= 10) {
