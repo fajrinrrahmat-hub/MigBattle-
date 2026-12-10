@@ -32,6 +32,125 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 
 class MainActivity : AppCompatActivity() {
+    
+private fun startBattleTimer(requireThreshold: Boolean = true) {
+    if (battleTimerRunnable != null) {
+        toast("Timer sedang berjalan.")
+        return
+    }
+
+    val threshold = kickThresholdInput.text
+        .toString()
+        .trim()
+        .toIntOrNull()
+
+    if (requireThreshold &&
+        (threshold == null || threshold !in 1..59)
+    ) {
+        toast("Isi pemicu kick antara 1 sampai 59 detik.")
+        return
+    }
+
+    if (battleTimerSeconds <= 0) {
+        battleTimerSeconds = 60
+    }
+
+    autoKickTriggered = false
+    updateBattleTimer()
+
+    val tick = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) {
+                battleTimerRunnable = null
+                return
+            }
+
+            battleTimerSeconds =
+                (battleTimerSeconds - 1).coerceAtLeast(0)
+
+            updateBattleTimer()
+
+            // Jalankan kick ketika sisa waktu sama dengan angka pemicu.
+            if (
+                !autoKickTriggered &&
+                threshold != null &&
+                battleTimerSeconds == threshold
+            ) {
+                autoKickTriggered = true
+
+                log(
+                    "AUTO KICK TERPICU: sisa waktu $threshold detik."
+                )
+
+                kickAllSelectedTargets()
+            }
+
+            if (battleTimerSeconds == 0) {
+                battleTimerRunnable = null
+                log("BATTLE TIMER SELESAI.")
+                toast("Battle timer selesai.")
+            } else {
+                ui.postDelayed(this, 1000L)
+            }
+        }
+    }
+
+    battleTimerRunnable = tick
+    ui.postDelayed(tick, 1000L)
+
+    toast(
+        if (threshold != null) {
+            "Timer aktif. Pemicu $threshold detik."
+        } else {
+            "Timer server dimulai."
+        }
+    )
+}
+
+private fun startBattleTimerFromServer(
+    account: Account,
+    room: String
+) {
+    if (room !in account.joinedRooms ||
+        battleTimerRunnable != null
+    ) {
+        return
+    }
+
+    battleTimerSeconds = 60
+    autoKickTriggered = false
+    updateBattleTimer()
+
+    log(
+        "${account.username}: HAS BEEN STARTED terdeteksi di room $room."
+    )
+
+    startBattleTimer(requireThreshold = false)
+}
+
+private fun updateBattleTimer() {
+    if (::timerStatus.isInitialized) {
+        timerStatus.text = String.format(
+            "%02d:%02d",
+            battleTimerSeconds / 60,
+            battleTimerSeconds % 60
+        )
+    }
+}
+
+private fun resetBattleTimer() {
+    battleTimerRunnable?.let {
+        ui.removeCallbacks(it)
+    }
+
+    battleTimerRunnable = null
+    battleTimerSeconds = 60
+    autoKickTriggered = false
+
+    updateBattleTimer()
+    toast("Timer di-reset ke 60 detik.")
+}
+
     private fun saveAllAccountsToTxt() {
     if (accounts.isEmpty()) {
         toast("Belum ada akun untuk disimpan.")
