@@ -1030,6 +1030,59 @@ private fun startBattleTimer(
     ) {
         toast("Isi pemicu antara 1 sampai 59 detik.")
         return
+
+private fun startBattleTimerFromServer(
+    account: Account,
+    room: String
+) {
+    if (room !in account.joinedRooms) return
+    if (battleTimerRunnable != null) return
+
+    battleTimerSeconds = 60
+    updateBattleTimer()
+
+    log("${account.username}: HAS BEEN STARTED di room $room")
+    startBattleTimer(requireThreshold = false)
+}
+
+private fun updateBattleTimer() {
+    if (::timerStatus.isInitialized) {
+        timerStatus.text = String.format(
+            "%02d:%02d",
+            battleTimerSeconds / 60,
+            battleTimerSeconds % 60
+        )
+    }
+}
+
+private fun resetBattleTimer() {
+    battleTimerRunnable?.let { ui.removeCallbacks(it) }
+    battleTimerRunnable = null
+    battleTimerSeconds = 60
+    autoKickTriggered = false
+    updateBattleTimer()
+    toast("Timer di-reset ke 60 detik.")
+}
+
+private fun startBattleTimer(
+    requireThreshold: Boolean = true
+) {
+    if (battleTimerRunnable != null) {
+        toast("Timer sedang berjalan.")
+        return
+    }
+
+    val threshold = kickThresholdInput.text
+        .toString()
+        .trim()
+        .toIntOrNull()
+
+    if (
+        requireThreshold &&
+        (threshold == null || threshold !in 1..59)
+    ) {
+        toast("Isi pemicu antara 1 sampai 59 detik.")
+        return
     }
 
     if (battleTimerSeconds <= 0) {
@@ -1054,11 +1107,7 @@ private fun startBattleTimer(
                 battleTimerSeconds == threshold
             ) {
                 autoKickTriggered = true
-
-                log(
-                    "AUTO KICK TERPICU: " +
-                    "$threshold detik tersisa."
-                )
+                log("AUTO KICK TERPICU pada $threshold detik tersisa.")
 
                 kickAllSelectedTargets()
             }
@@ -1076,12 +1125,14 @@ private fun startBattleTimer(
     battleTimerRunnable = tick
     ui.postDelayed(tick, 1000L)
 
-    if (threshold != null) {
-        toast("Timer aktif. Pemicu: $threshold detik.")
-    } else {
-        toast("Timer otomatis dari server dimulai.")
-    }
+    toast(
+        if (threshold != null)
+            "Timer aktif. Pemicu $threshold detik."
+        else
+            "Timer server dimulai."
+    )
 }
+
 
         private fun showAddAccount() {
     if (accounts.size >= 10) {
