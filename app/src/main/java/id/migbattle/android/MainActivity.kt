@@ -78,6 +78,13 @@ private val REQUEST_LOAD_ACCOUNTS = 7102
 private var battleTimerSeconds = 60
 private var battleTimerRunnable: Runnable? = null
 
+// Satu sesi login per akun, dengan 10 putaran pemeriksaan status.
+private var diagnosticRunnable: Runnable? = null
+private var diagnosticRound = 0
+private var diagnosticSuccessChecks = 0
+private var diagnosticFailureChecks = 0
+private var diagnosticActive = false
+
 
     private val prefs by lazy {
         getSharedPreferences("migbattle_vault", MODE_PRIVATE)
@@ -1016,42 +1023,115 @@ setHintTextColor(0xFF000000.toInt())
             return
         }
 
-        accounts.forEach {
-            if (!it.connected && it.socket == null) {
-                it.manualClose = false
-                it.retryCount = 0
-                openSocket(it)
-            }
-        }
-
-        log("LOGIN ALL: perintah login dikirim untuk ${accounts.size} akun.")
-        diagnoseAllAccounts()
-    }
-
-    // Satu diagnosis mencakup seluruh akun, bukan pemeriksaan berulang 5 kali.
-    private fun diagnoseAllAccounts() {
-        if (accounts.isEmpty()) {
-            if (::diagnosticStatus.isInitialized) {
-                diagnosticStatus.text = "DIAGNOSIS: BELUM ADA AKUN"
-            }
+        if (diagnosticActive) {
+            toast("LOGIN ALL dan diagnosis sedang berjalan.")
             return
         }
+
+        accounts.forEach { account ->
+            if (!account.connected && account.socket == null) {
+                account.manualClose = false
+                account.retryCount = 0
+                openSocket(account)
+            }
+        }
+
+        log("LOGIN ALL: satu sesi login dimulai untuk ${accounts.size} akun.")
+        startTenRoundDiagnostics()
+    }
+
+    // Diagnosis 10 putaran untuk seluruh akun. Ini bukan 10 sesi login.
+    private fun startTenRoundDiagnostics() {
+        diagnosticRunnable?.let { ui.removeCallbacks(it) }
+        diagnosticRunnable = null
+        diagnosticRound = 0
+        diagnosticSuccessChecks = 0
+        diagnosticFailureChecks = 0
+        diagnosticActive = true
+
+        val targets = accounts.toList()
+        val totalChecks = targets.size * 10
+
+        val check = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) {
+                    diagnosticActive = false
+                    diagnosticRunnable = null
+                    return
+                }
+
+                diagnosticRound++
+                val onlineNow = targets.count {
+                    it.connected && it.socket != null
+                }
+                val failedNow = targets.size - onlineNow
+
+                diagnosticSuccessChecks += onlineNow
+                diagnosticFailureChecks += failedNow
+
+                val loginSuccessNow = accounts.count {
+                    it.connected && it.socket != null
+                }
+                val loginPendingOrFailed = (accounts.size - loginSuccessNow).coerceAtLeast(0)
+
+                if (::diagnosticStatus.isInitialized) {
+                    diagnosticStatus.text =
+                        "LOGIN ALL + DIAGNOSIS SELURUH AKUN\n" +
+                        "Jumlah akun: ${accounts.size}\n" +
+                        "LOGIN SUKSES: $loginSuccessNow\n" +
+                        "BELUM LOGIN / GAGAL: $loginPendingOrFailed\n" +
+                        "PUTARAN DIAGNOSIS: $diagnosticRound / 10\n" +
+                        "DIAGNOSIS SUKSES: $diagnosticSuccessChecks / $totalChecks\n" +
+                        "DIAGNOSIS GAGAL: $diagnosticFailureChecks / $totalChecks"
+                }
+
+                if (diagnosticRound < 10) {
+                    diagnosticRunnable = this
+                    ui.postDelayed(this, 1000L)
+                } else {
+                    diagnosticActive = false
+                    diagnosticRunnable = null
+                    log(
+                        "DIAGNOSIS SELESAI: sukses $diagnosticSuccessChecks, " +
+                            "gagal $diagnosticFailureChecks dari $totalChecks pemeriksaan akun."
+                    )
+                }
+            }
+        }
+
+        diagnosticRunnable = check
+        check.run()
+    }
+
+    private fun stopTenRoundDiagnostics() {
+        diagnosticRunnable?.let { ui.removeCallbacks(it) }
+        diagnosticRunnable = null
+        diagnosticActive = false
+    }
+
+    private fun diagnoseAllAccounts() {
+        if (!::diagnosticStatus.isInitialized) return
 
         val total = accounts.size
         val online = accounts.count { it.connected && it.socket != null }
         val connecting = accounts.count { !it.connected && it.socket != null }
         val offline = total - online - connecting
 
-        if (::diagnosticStatus.isInitialized) {
-            diagnosticStatus.text = "DIAGNOSIS SELURUH AKUN\n" +
-                "Total akun: $total\n" +
-                "Online: $online\n" +
-                "Menghubungkan: $connecting\n" +
-                "Offline: $offline"
-        }
+        diagnosticStatus.text =
+            "STATUS KONEKSI SELURUH AKUN\n" +
+            "Total akun: $total\n" +
+            "LOGIN SUKSES / ONLINE: $online\n" +
+            "Menghubungkan: $connecting\n" +
+            "Offline: $offline" +
+            if (diagnosticActive) {
+                "\nPUTARAN DIAGNOSIS: $diagnosticRound / 10" +
+                    "\nDIAGNOSIS SUKSES: $diagnosticSuccessChecks" +
+                    "\nDIAGNOSIS GAGAL: $diagnosticFailureChecks"
+            } else ""
     }
 
     private fun disconnectAll() {
+        stopTenRoundDiagnostics()
         if (accounts.isEmpty()) {
             toast("Tidak ada akun untuk diputus.")
             return
@@ -1074,6 +1154,7 @@ setHintTextColor(0xFF000000.toInt())
     }
 
     private fun deleteAllAccounts() {
+        stopTenRoundDiagnostics()
         if (accounts.isEmpty()) {
             toast("Tidak ada akun untuk dihapus.")
             return
