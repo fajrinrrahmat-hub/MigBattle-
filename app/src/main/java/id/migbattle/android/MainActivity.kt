@@ -73,105 +73,11 @@ private fun loadAllAccountsFromTxt() {
 }
 private val REQUEST_SAVE_ACCOUNTS = 7101
 private val REQUEST_LOAD_ACCOUNTS = 7102
-    private lateinit var loginBatchStatus: TextView
     private lateinit var timerStatus: TextView
 
 private var battleTimerSeconds = 60
 private var battleTimerRunnable: Runnable? = null
-private var connectionCheckRunning = false
 
-private fun showLoginBatchDialog() {
-    if (accounts.isEmpty()) {
-        toast("Tambahkan akun terlebih dahulu.")
-        return
-    }
-
-    if (connectionCheckRunning) {
-        toast("Pemeriksaan koneksi sedang berjalan.")
-        return
-    }
-
-    val names = accounts.map { it.username }.toTypedArray()
-
-    AlertDialog.Builder(this)
-        .setTitle("PILIH AKUN UTAMA")
-        .setItems(names) { _, index ->
-            val account = accounts.getOrNull(index) ?: return@setItems
-
-            AlertDialog.Builder(this)
-                .setTitle("PERIKSA KONEKSI 5X")
-                .setMessage(
-                    "Periksa status koneksi akun ${account.username} " +
-                    "sebanyak 5 kali dengan jeda 5 detik?\n\n" +
-                    "Koneksi utama tidak akan diputus dan tidak akan " +
-                    "melakukan login ulang."
-                )
-                .setNegativeButton("BATAL", null)
-                .setPositiveButton("MULAI") { _, _ ->
-
-                    connectionCheckRunning = true
-
-                    var total = 0
-                    var online = 0
-                    var offline = 0
-
-                    loginBatchStatus.text =
-                        "PEMERIKSAAN KONEKSI DIMULAI\n" +
-                        "Pemeriksaan: 0 / 5\n" +
-                        "Terhubung: 0\n" +
-                        "Terputus: 0"
-
-                    fun checkNext() {
-                        if (isFinishing || isDestroyed) {
-                            connectionCheckRunning = false
-                            return
-                        }
-
-                        total++
-
-                        val isConnected =
-                            account.connected && account.socket != null
-
-                        if (isConnected) {
-                            online++
-                        } else {
-                            offline++
-                        }
-
-                        loginBatchStatus.text =
-                            "PEMERIKSAAN KONEKSI\n" +
-                            "Akun: ${account.username}\n" +
-                            "Pemeriksaan: $total / 5\n" +
-                            "Terhubung: $online\n" +
-                            "Terputus: $offline\n" +
-                            "Status terakhir: " +
-                            if (isConnected) "TERHUBUNG" else "TERPUTUS"
-
-                        if (total < 5) {
-                            ui.postDelayed(
-                                { checkNext() },
-                                5000L
-                            )
-                        } else {
-                            connectionCheckRunning = false
-
-                            loginBatchStatus.text =
-    loginBatchStatus.text.toString() +
-    "\n\nPEMERIKSAAN SELESAI"
-                            log(
-                                "${account.username}: pemeriksaan koneksi " +
-                                "selesai. Terhubung $online, terputus $offline."
-                            )
-                        }
-                    }
-
-                    checkNext()
-                }
-                .show()
-        }
-        .setNegativeButton("TUTUP", null)
-        .show()
-}
 
     private val prefs by lazy {
         getSharedPreferences("migbattle_vault", MODE_PRIVATE)
@@ -192,6 +98,7 @@ private lateinit var targetCountLabel: TextView
 private val selectedKickTargets =
     linkedMapOf<String, String>()
     private lateinit var accountList: LinearLayout
+    private lateinit var diagnosticStatus: TextView
     private lateinit var activityLog: TextView
     private lateinit var accountCount: TextView
     private lateinit var connectionCount: TextView
@@ -429,11 +336,11 @@ private var participantRoom: String = ""
                 val password = item.optString("password")
 
                 if (username.isNotEmpty() && password.isNotEmpty()) {
-                    addAccount(username, password, false, true)
+                    addAccount(username, password, false, false)
                 }
             }
 
-            log("${accounts.size} akun dipulihkan. Login otomatis dimulai.")
+            log("${accounts.size} akun dipulihkan. Tekan LOGIN ALL untuk menghubungkan semuanya.")
         } catch (_: Exception) {
             toast("Penyimpanan akun tidak dapat dibuka.")
         }
@@ -622,37 +529,31 @@ accountsCard.addView(
     accountsCard.addView(accountList)
 
     accountsCard.addView(
-        accentButton("LOGIN ALL + AUTO DIAGNOSTICS") {
-            loginAllWithDiagnostics()
+        accentButton("LOGIN ALL + DIAGNOSIS") {
+            connectAll()
         }
     )
 
-    multiPage.addView(accountsCard)
-
-    val loginCard = panel()
-
-    loginCard.addView(
-        sectionTitle("CONNECTION DIAGNOSTICS")
+    accountsCard.addView(
+        secondaryButton("DISCONNECT ALL") {
+            disconnectAll()
+        }
     )
 
-    loginBatchStatus = label(
-        "PEMERIKSAAN BELUM DIMULAI\n" +
-        "Pemeriksaan: 0 / 5\n" +
-        "Terhubung: 0\n" +
-        "Terputus: 0",
+    accountsCard.addView(
+        secondaryButton("DELETE ALL") {
+            deleteAllAccounts()
+        }
+    )
+
+    diagnosticStatus = label(
+        "DIAGNOSIS BELUM DIMULAI\nTotal akun: 0\nOnline: 0\nMenghubungkan: 0\nOffline: 0",
         13,
         white
     )
+    accountsCard.addView(diagnosticStatus)
 
-    loginCard.addView(loginBatchStatus)
-
-    loginCard.addView(
-        secondaryButton("CHECK MAIN CONNECTION") {
-            showLoginBatchDialog()
-        }
-    )
-
-    multiPage.addView(loginCard)
+    multiPage.addView(accountsCard)
 
     // =================================
     // ETERNAL WAR
@@ -982,7 +883,7 @@ setHintTextColor(0xFF000000.toInt())
             addView(form)
         })
         .setNegativeButton("BATAL", null)
-        .setPositiveButton("TAMBAHKAN & LOGIN") { _, _ ->
+        .setPositiveButton("SIMPAN AKUN") { _, _ ->
 
             val password = passwordInput.text.toString()
 
@@ -1015,7 +916,7 @@ setHintTextColor(0xFF000000.toInt())
             }
 
             newNames.forEach { username ->
-                addAccount(username, password, false, true)
+                addAccount(username, password, false, false)
             }
 
             try {
@@ -1080,39 +981,6 @@ setHintTextColor(0xFF000000.toInt())
             account.statusView = status
             row.addView(status)
 
-            val actions = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-
-            actions.addView(
-                smallButton("HUBUNGKAN") {
-                    account.manualClose = false
-                    account.retryCount = 0
-                    openSocket(account)
-                },
-                LinearLayout.LayoutParams(0, dp(42), 1f)
-            )
-
-            actions.addView(
-                smallButton("PUTUS") {
-                    account.manualClose = true
-                    account.socket?.close(1000, "manual disconnect")
-                    account.socket = null
-                    account.connected = false
-                    account.pendingJoinRoom = null
-                    account.pendingLeaveRoom = null
-                    setStatus(account, "DIPUTUS", orange)
-                    refreshCounts()
-                },
-                LinearLayout.LayoutParams(0, dp(42), 1f)
-            )
-
-            actions.addView(
-                smallButton("HAPUS") { removeAccount(account) },
-                LinearLayout.LayoutParams(0, dp(42), 1f)
-            )
-
-            row.addView(actions)
             accountList.addView(row)
             accountList.addView(space(7))
         }
@@ -1156,79 +1024,88 @@ setHintTextColor(0xFF000000.toInt())
             }
         }
 
-        log("Perintah koneksi dikirim untuk ${accounts.size} akun.")
+        log("LOGIN ALL: perintah login dikirim untuk ${accounts.size} akun.")
+        diagnoseAllAccounts()
     }
 
-    /**
-     * Menghubungkan semua akun yang belum online, lalu memantau status
-     * seluruh akun sebanyak 5 putaran. Fungsi ini tidak melakukan login
-     * ulang pada akun yang sudah memiliki sesi aktif.
-     */
-    private fun loginAllWithDiagnostics() {
+    // Satu diagnosis mencakup seluruh akun, bukan pemeriksaan berulang 5 kali.
+    private fun diagnoseAllAccounts() {
         if (accounts.isEmpty()) {
-            toast("Tambahkan akun terlebih dahulu.")
+            if (::diagnosticStatus.isInitialized) {
+                diagnosticStatus.text = "DIAGNOSIS: BELUM ADA AKUN"
+            }
             return
         }
 
-        if (connectionCheckRunning) {
-            toast("Diagnostik koneksi sedang berjalan.")
-            return
-        }
+        val total = accounts.size
+        val online = accounts.count { it.connected && it.socket != null }
+        val connecting = accounts.count { !it.connected && it.socket != null }
+        val offline = total - online - connecting
 
-        // Login hanya akun yang belum memiliki koneksi aktif.
-        connectAll()
-
-        connectionCheckRunning = true
-        var round = 0
-
-        loginBatchStatus.text =
-            "LOGIN ALL DIKIRIM\n" +
-            "Menunggu status semua akun...\n" +
-            "Diagnostik: 0 / 5"
-
-        fun checkRound() {
-            if (isFinishing || isDestroyed) {
-                connectionCheckRunning = false
-                return
-            }
-
-            round++
-
-            val total = accounts.size
-            val online = accounts.count {
-                it.connected && it.socket != null
-            }
-            val offline = total - online
-            val connecting = accounts.count {
-                !it.connected && it.socket != null
-            }
-
-            loginBatchStatus.text =
-                "LOGIN ALL + AUTO DIAGNOSTICS\n" +
-                "Putaran: $round / 5\n" +
+        if (::diagnosticStatus.isInitialized) {
+            diagnosticStatus.text = "DIAGNOSIS SELURUH AKUN\n" +
                 "Total akun: $total\n" +
-                "Terhubung: $online\n" +
+                "Online: $online\n" +
                 "Menghubungkan: $connecting\n" +
-                "Belum terhubung: $offline"
+                "Offline: $offline"
+        }
+    }
 
-            log(
-                "Diagnostik $round/5: online $online, " +
-                    "menghubungkan $connecting, belum terhubung $offline."
-            )
-
-            if (round < 5) {
-                ui.postDelayed({ checkRound() }, 5000L)
-            } else {
-                connectionCheckRunning = false
-                loginBatchStatus.text =
-                    loginBatchStatus.text.toString() +
-                        "\n\nDIAGNOSTIK SELESAI"
-                log("LOGIN ALL dan diagnostik otomatis selesai.")
-            }
+    private fun disconnectAll() {
+        if (accounts.isEmpty()) {
+            toast("Tidak ada akun untuk diputus.")
+            return
         }
 
-        // Beri waktu bagi proses WebSocket dan autentikasi untuk berjalan.
-        ui.postDelayed({ checkRound() }, 5000L)
+        accounts.forEach { account ->
+            account.manualClose = true
+            account.socket?.close(1000, "disconnect all")
+            account.socket = null
+            account.connected = false
+            account.pendingJoinRoom = null
+            account.pendingLeaveRoom = null
+            setStatus(account, "DIPUTUS", orange)
+        }
+
+        refreshCounts()
+        diagnoseAllAccounts()
+        log("DISCONNECT ALL: ${accounts.size} akun diputus.")
+        toast("Semua akun berhasil diperintahkan untuk putus.")
+    }
+
+    private fun deleteAllAccounts() {
+        if (accounts.isEmpty()) {
+            toast("Tidak ada akun untuk dihapus.")
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("HAPUS SEMUA AKUN?")
+            .setMessage("Semua akun akan diputus dan dihapus dari MIGBATTLE. Tindakan ini tidak dapat dibatalkan.")
+            .setNegativeButton("BATAL", null)
+            .setPositiveButton("HAPUS SEMUA") { _, _ ->
+                val removed = accounts.size
+                accounts.forEach { account ->
+                    account.manualClose = true
+                    account.socket?.close(1000, "delete all accounts")
+                    account.socket = null
+                    account.connected = false
+                }
+                accounts.clear()
+
+                try {
+                    saveAccounts()
+                } catch (_: Exception) {
+                    toast("Akun dihapus dari sesi, tetapi penyimpanan gagal diperbarui.")
+                }
+
+                renderAccountRows()
+                refreshCounts()
+                diagnoseAllAccounts()
+                log("DELETE ALL: $removed akun dihapus.")
+                toast("$removed akun berhasil dihapus.")
+            }
+            .show()
     }
 
     private fun openSocket(account: Account) {
@@ -2058,6 +1935,10 @@ private fun kickAllSelectedTargets() {
             connectionCount.text =
                 "Terhubung: ${accounts.count { it.connected }}"
         }
+
+        if (::diagnosticStatus.isInitialized) {
+            diagnoseAllAccounts()
+        }
     }
 
     private fun log(message: String) {
@@ -2285,7 +2166,7 @@ override fun onActivityResult(
                         username,
                         password,
                         false,
-                        true
+                        false
                     )
 
                     added++
