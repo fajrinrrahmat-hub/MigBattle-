@@ -443,25 +443,25 @@ private fun renderMain() {
     }
 
     nav.addView(
-        secondaryButton("鈱� COMMAND") {
+        secondaryButton("閳憋拷 COMMAND") {
             selectTab(commandPage)
         }
     )
 
     nav.addView(
-        secondaryButton("鈼� MULTI ID") {
+        secondaryButton("閳硷拷 MULTI ID") {
             selectTab(multiPage)
         }
     )
 
     nav.addView(
-        secondaryButton("鈿� ETERNAL WAR") {
+        secondaryButton("閳匡拷 ETERNAL WAR") {
             selectTab(warPage)
         }
     )
 
     nav.addView(
-        secondaryButton("鈿� SYSTEM") {
+        secondaryButton("閳匡拷 SYSTEM") {
             selectTab(systemPage)
         }
     )
@@ -473,7 +473,7 @@ private fun renderMain() {
     val commandCard = panel()
 
     commandCard.addView(
-        sectionTitle("鈱� COMMAND CENTER")
+        sectionTitle("閳憋拷 COMMAND CENTER")
     )
 
     commandCard.addView(
@@ -494,7 +494,7 @@ private fun renderMain() {
     )
 
     commandCard.addView(
-        accentButton("OPEN ETERNAL WAR  鈿�") {
+        accentButton("OPEN ETERNAL WAR  閳匡拷") {
             selectTab(warPage)
         }
     )
@@ -508,7 +508,7 @@ private fun renderMain() {
     val accountsCard = panel()
 
     accountsCard.addView(
-        sectionTitle("鈼� IDENTITY MANAGEMENT")
+        sectionTitle("閳硷拷 IDENTITY MANAGEMENT")
     )
 
     accountsCard.addView(
@@ -569,7 +569,7 @@ accountsCard.addView(
     val roomCard = panel()
 
     roomCard.addView(
-        sectionTitle("鈿� ETERNAL WAR // ROOM CONTROL")
+        sectionTitle("閳匡拷 ETERNAL WAR // ROOM CONTROL")
     )
 
     roomInput = edit("Enter room name", false)
@@ -597,7 +597,7 @@ accountsCard.addView(
     roomCard.addView(roomActions)
 
     roomCard.addView(
-        secondaryButton("鈱� LOAD PARTICIPANTS") {
+        secondaryButton("閳憋拷 LOAD PARTICIPANTS") {
             loadParticipants()
         }
     )
@@ -609,7 +609,7 @@ accountsCard.addView(
     val timerCard = panel()
 
     timerCard.addView(
-        sectionTitle("鈼� BATTLE TIMER")
+        sectionTitle("閳硷拷 BATTLE TIMER")
     )
 
     timerStatus = label(
@@ -641,7 +641,7 @@ accountsCard.addView(
     val participantsCard = panel()
 
     participantsCard.addView(
-        sectionTitle("鈱� LIVE PARTICIPANTS")
+        sectionTitle("閳憋拷 LIVE PARTICIPANTS")
     )
 
     participantCountLabel = label(
@@ -674,7 +674,7 @@ accountsCard.addView(
     val kickCard = panel()
 
     kickCard.addView(
-        sectionTitle("鈼� TARGET MANAGER")
+        sectionTitle("閳硷拷 TARGET MANAGER")
     )
 
     targetCountLabel = label(
@@ -701,7 +701,7 @@ accountsCard.addView(
     )
 
     kickCard.addView(
-        accentButton("EXECUTE KICK 鈿�") {
+        accentButton("EXECUTE KICK 閳匡拷") {
             kickAllSelectedTargets()
         }
     )
@@ -724,7 +724,7 @@ accountsCard.addView(
     val logCard = panel()
 
     logCard.addView(
-        sectionTitle("鈻� LIVE CONSOLE")
+        sectionTitle("閳伙拷 LIVE CONSOLE")
     )
 
     activityLog = label(
@@ -751,7 +751,7 @@ accountsCard.addView(
     val securityCard = panel()
 
     securityCard.addView(
-        sectionTitle("鈼� SECURITY")
+        sectionTitle("閳硷拷 SECURITY")
     )
 
     securityCard.addView(
@@ -1878,6 +1878,8 @@ private fun kickAllSelectedTargets() {
         return
     }
 
+    // Gunakan satu sesi akun yang benar-benar online dan memiliki izin server.
+    // Tombol langsung mengirim vote tanpa dialog konfirmasi tambahan.
     val account = accounts.firstOrNull {
         it.connected &&
             it.canKick &&
@@ -1885,35 +1887,27 @@ private fun kickAllSelectedTargets() {
     }
 
     if (account == null) {
-        toast("Tidak ada akun dengan izin rooms.kick di room ini.")
+        toast("Tidak ada akun online dengan izin rooms.kick di room ini.")
         return
     }
 
     val targets = selectedKickTargets.values.toList()
 
-    AlertDialog.Builder(this)
-        .setTitle("KONFIRMASI KICK ALL")
-        .setMessage(
-            "Proses vote-kick untuk ${targets.size} target?\n\n" +
-                targets.joinToString("\n") { "- $it" }
-        )
-        .setNegativeButton("BATAL", null)
-        .setPositiveButton("LANJUTKAN") { _, _ ->
-            targets.forEachIndexed { index, username ->
-                Handler(Looper.getMainLooper()).postDelayed({
-                    send(
-                        account,
-                        JSONObject()
-                            .put("type", "room.kick")
-                            .put("room", room)
-                            .put("target_username", username)
-                    )
-                }, index * 700L)
+    targets.forEachIndexed { index, username ->
+        ui.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                send(
+                    account,
+                    JSONObject()
+                        .put("type", "room.kick")
+                        .put("room", room)
+                        .put("target_username", username)
+                )
             }
+        }, index * 700L)
+    }
 
-            toast("Permintaan untuk ${targets.size} target diproses.")
-        }
-        .show()
+    toast("Vote-kick dikirim untuk ${targets.size} target melalui ${account.username}.")
 }
 
     private fun sendParticipants(account: Account, room: String) {
