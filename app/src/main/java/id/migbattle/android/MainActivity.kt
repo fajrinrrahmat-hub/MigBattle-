@@ -443,25 +443,25 @@ private fun renderMain() {
     }
 
     nav.addView(
-        secondaryButton("閳憋拷 COMMAND") {
+        secondaryButton("COMMAND") {
             selectTab(commandPage)
         }
     )
 
     nav.addView(
-        secondaryButton("閳硷拷 MULTI ID") {
+        secondaryButton("MULTI ID") {
             selectTab(multiPage)
         }
     )
 
     nav.addView(
-        secondaryButton("閳匡拷 ETERNAL WAR") {
+        secondaryButton("ETERNAL WAR") {
             selectTab(warPage)
         }
     )
 
     nav.addView(
-        secondaryButton("閳匡拷 SYSTEM") {
+        secondaryButton("SYSTEM") {
             selectTab(systemPage)
         }
     )
@@ -473,7 +473,7 @@ private fun renderMain() {
     val commandCard = panel()
 
     commandCard.addView(
-        sectionTitle("閳憋拷 COMMAND CENTER")
+        sectionTitle("COMMAND CENTER")
     )
 
     commandCard.addView(
@@ -508,7 +508,7 @@ private fun renderMain() {
     val accountsCard = panel()
 
     accountsCard.addView(
-        sectionTitle("閳硷拷 IDENTITY MANAGEMENT")
+        sectionTitle("IDENTITY MANAGEMENT")
     )
 
     accountsCard.addView(
@@ -569,7 +569,7 @@ accountsCard.addView(
     val roomCard = panel()
 
     roomCard.addView(
-        sectionTitle("閳匡拷 ETERNAL WAR // ROOM CONTROL")
+        sectionTitle("ETERNAL WAR // ROOM CONTROL")
     )
 
     roomInput = edit("Enter room name", false)
@@ -597,7 +597,7 @@ accountsCard.addView(
     roomCard.addView(roomActions)
 
     roomCard.addView(
-        secondaryButton("閳憋拷 LOAD PARTICIPANTS") {
+        secondaryButton("LOAD PARTICIPANTS") {
             loadParticipants()
         }
     )
@@ -609,7 +609,7 @@ accountsCard.addView(
     val timerCard = panel()
 
     timerCard.addView(
-        sectionTitle("閳硷拷 BATTLE TIMER")
+        sectionTitle("BATTLE TIMER")
     )
 
     timerStatus = label(
@@ -641,7 +641,7 @@ accountsCard.addView(
     val participantsCard = panel()
 
     participantsCard.addView(
-        sectionTitle("閳憋拷 LIVE PARTICIPANTS")
+        sectionTitle("LIVE PARTICIPANTS")
     )
 
     participantCountLabel = label(
@@ -674,7 +674,7 @@ accountsCard.addView(
     val kickCard = panel()
 
     kickCard.addView(
-        sectionTitle("閳硷拷 TARGET MANAGER")
+        sectionTitle("TARGET MANAGER")
     )
 
     targetCountLabel = label(
@@ -701,7 +701,7 @@ accountsCard.addView(
     )
 
     kickCard.addView(
-        accentButton("EXECUTE KICK 閳匡拷") {
+        accentButton("EXECUTE KICK") {
             kickAllSelectedTargets()
         }
     )
@@ -724,7 +724,7 @@ accountsCard.addView(
     val logCard = panel()
 
     logCard.addView(
-        sectionTitle("閳伙拷 LIVE CONSOLE")
+        sectionTitle("LIVE CONSOLE")
     )
 
     activityLog = label(
@@ -751,7 +751,7 @@ accountsCard.addView(
     val securityCard = panel()
 
     securityCard.addView(
-        sectionTitle("閳硷拷 SECURITY")
+        sectionTitle("SECURITY")
     )
 
     securityCard.addView(
@@ -777,6 +777,26 @@ accountsCard.addView(
             addView(root)
         }
     )
+}
+
+private fun startBattleTimerFromServer(
+    account: Account,
+    room: String
+) {
+    if (room !in account.joinedRooms) return
+
+    // Jangan menjalankan timer dua kali
+    if (battleTimerRunnable != null) return
+
+    battleTimerSeconds = 60
+    updateBattleTimer()
+
+    log(
+        "${account.username}: HAS BEEN STARTED " +
+        "TERDETEKSI DI ROOM $room"
+    )
+
+    startBattleTimer()
 }
 
 private fun updateBattleTimer() {
@@ -1275,6 +1295,15 @@ setHintTextColor(0xFF000000.toInt())
         ws: WebSocket,
         raw: String
     ) {
+        
+if (raw.contains("has been started", ignoreCase = true)) {
+    val activeRoom = account.joinedRooms.firstOrNull()
+
+    if (activeRoom != null) {
+        startBattleTimerFromServer(account, activeRoom)
+    }
+}
+
         val message = try {
             JSONObject(raw)
         } catch (_: Exception) {
