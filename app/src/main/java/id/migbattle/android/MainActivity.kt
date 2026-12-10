@@ -73,7 +73,6 @@ private fun loadAllAccountsFromTxt() {
 }
 private val REQUEST_SAVE_ACCOUNTS = 7101
 private val REQUEST_LOAD_ACCOUNTS = 7102
-    private var loginBatchRunner: LoginBatchRunner? = null
     private lateinit var loginBatchStatus: TextView
     private lateinit var timerStatus: TextView
 
@@ -530,25 +529,25 @@ private fun renderMain() {
     }
 
     nav.addView(
-        secondaryButton("⌂ COMMAND") {
+        secondaryButton("鈱� COMMAND") {
             selectTab(commandPage)
         }
     )
 
     nav.addView(
-        secondaryButton("◉ MULTI ID") {
+        secondaryButton("鈼� MULTI ID") {
             selectTab(multiPage)
         }
     )
 
     nav.addView(
-        secondaryButton("⚔ ETERNAL WAR") {
+        secondaryButton("鈿� ETERNAL WAR") {
             selectTab(warPage)
         }
     )
 
     nav.addView(
-        secondaryButton("⚙ SYSTEM") {
+        secondaryButton("鈿� SYSTEM") {
             selectTab(systemPage)
         }
     )
@@ -560,7 +559,7 @@ private fun renderMain() {
     val commandCard = panel()
 
     commandCard.addView(
-        sectionTitle("⌂ COMMAND CENTER")
+        sectionTitle("鈱� COMMAND CENTER")
     )
 
     commandCard.addView(
@@ -581,7 +580,7 @@ private fun renderMain() {
     )
 
     commandCard.addView(
-        accentButton("OPEN ETERNAL WAR  ⚔") {
+        accentButton("OPEN ETERNAL WAR  鈿�") {
             selectTab(warPage)
         }
     )
@@ -595,7 +594,7 @@ private fun renderMain() {
     val accountsCard = panel()
 
     accountsCard.addView(
-        sectionTitle("◉ IDENTITY MANAGEMENT")
+        sectionTitle("鈼� IDENTITY MANAGEMENT")
     )
 
     accountsCard.addView(
@@ -623,8 +622,8 @@ accountsCard.addView(
     accountsCard.addView(accountList)
 
     accountsCard.addView(
-        secondaryButton("CONNECT ALL") {
-            connectAll()
+        accentButton("LOGIN ALL + AUTO DIAGNOSTICS") {
+            loginAllWithDiagnostics()
         }
     )
 
@@ -662,7 +661,7 @@ accountsCard.addView(
     val roomCard = panel()
 
     roomCard.addView(
-        sectionTitle("⚔ ETERNAL WAR // ROOM CONTROL")
+        sectionTitle("鈿� ETERNAL WAR // ROOM CONTROL")
     )
 
     roomInput = edit("Enter room name", false)
@@ -690,7 +689,7 @@ accountsCard.addView(
     roomCard.addView(roomActions)
 
     roomCard.addView(
-        secondaryButton("⌕ LOAD PARTICIPANTS") {
+        secondaryButton("鈱� LOAD PARTICIPANTS") {
             loadParticipants()
         }
     )
@@ -702,7 +701,7 @@ accountsCard.addView(
     val timerCard = panel()
 
     timerCard.addView(
-        sectionTitle("◷ BATTLE TIMER")
+        sectionTitle("鈼� BATTLE TIMER")
     )
 
     timerStatus = label(
@@ -734,7 +733,7 @@ accountsCard.addView(
     val participantsCard = panel()
 
     participantsCard.addView(
-        sectionTitle("⌕ LIVE PARTICIPANTS")
+        sectionTitle("鈱� LIVE PARTICIPANTS")
     )
 
     participantCountLabel = label(
@@ -767,7 +766,7 @@ accountsCard.addView(
     val kickCard = panel()
 
     kickCard.addView(
-        sectionTitle("◎ TARGET MANAGER")
+        sectionTitle("鈼� TARGET MANAGER")
     )
 
     targetCountLabel = label(
@@ -794,7 +793,7 @@ accountsCard.addView(
     )
 
     kickCard.addView(
-        accentButton("EXECUTE KICK ⚡") {
+        accentButton("EXECUTE KICK 鈿�") {
             kickAllSelectedTargets()
         }
     )
@@ -817,7 +816,7 @@ accountsCard.addView(
     val logCard = panel()
 
     logCard.addView(
-        sectionTitle("▤ LIVE CONSOLE")
+        sectionTitle("鈻� LIVE CONSOLE")
     )
 
     activityLog = label(
@@ -844,7 +843,7 @@ accountsCard.addView(
     val securityCard = panel()
 
     securityCard.addView(
-        sectionTitle("◇ SECURITY")
+        sectionTitle("鈼� SECURITY")
     )
 
     securityCard.addView(
@@ -1158,6 +1157,78 @@ setHintTextColor(0xFF000000.toInt())
         }
 
         log("Perintah koneksi dikirim untuk ${accounts.size} akun.")
+    }
+
+    /**
+     * Menghubungkan semua akun yang belum online, lalu memantau status
+     * seluruh akun sebanyak 5 putaran. Fungsi ini tidak melakukan login
+     * ulang pada akun yang sudah memiliki sesi aktif.
+     */
+    private fun loginAllWithDiagnostics() {
+        if (accounts.isEmpty()) {
+            toast("Tambahkan akun terlebih dahulu.")
+            return
+        }
+
+        if (connectionCheckRunning) {
+            toast("Diagnostik koneksi sedang berjalan.")
+            return
+        }
+
+        // Login hanya akun yang belum memiliki koneksi aktif.
+        connectAll()
+
+        connectionCheckRunning = true
+        var round = 0
+
+        loginBatchStatus.text =
+            "LOGIN ALL DIKIRIM\n" +
+            "Menunggu status semua akun...\n" +
+            "Diagnostik: 0 / 5"
+
+        fun checkRound() {
+            if (isFinishing || isDestroyed) {
+                connectionCheckRunning = false
+                return
+            }
+
+            round++
+
+            val total = accounts.size
+            val online = accounts.count {
+                it.connected && it.socket != null
+            }
+            val offline = total - online
+            val connecting = accounts.count {
+                !it.connected && it.socket != null
+            }
+
+            loginBatchStatus.text =
+                "LOGIN ALL + AUTO DIAGNOSTICS\n" +
+                "Putaran: $round / 5\n" +
+                "Total akun: $total\n" +
+                "Terhubung: $online\n" +
+                "Menghubungkan: $connecting\n" +
+                "Belum terhubung: $offline"
+
+            log(
+                "Diagnostik $round/5: online $online, " +
+                    "menghubungkan $connecting, belum terhubung $offline."
+            )
+
+            if (round < 5) {
+                ui.postDelayed({ checkRound() }, 5000L)
+            } else {
+                connectionCheckRunning = false
+                loginBatchStatus.text =
+                    loginBatchStatus.text.toString() +
+                        "\n\nDIAGNOSTIK SELESAI"
+                log("LOGIN ALL dan diagnostik otomatis selesai.")
+            }
+        }
+
+        // Beri waktu bagi proses WebSocket dan autentikasi untuk berjalan.
+        ui.postDelayed({ checkRound() }, 5000L)
     }
 
     private fun openSocket(account: Account) {
