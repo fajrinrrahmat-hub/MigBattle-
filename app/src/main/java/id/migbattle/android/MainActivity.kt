@@ -965,34 +965,88 @@ private fun updateBattleTimer() {
 private fun resetBattleTimer() {
     battleTimerRunnable?.let {
         ui.removeCallbacks(it)
+
+private fun startBattleTimer(requireThreshold: Boolean = true) {
+    if (battleTimerRunnable != null) {
+        toast("Timer sedang berjalan.")
+        return
     }
 
-    battleTimerRunnable = null
-    battleTimerSeconds = 60
+    val threshold = kickThresholdInput.text
+        .toString()
+        .trim()
+        .toIntOrNull()
+
+    if (requireThreshold && (threshold == null || threshold !in 1..59)) {
+        toast("Isi pemicu kick antara 1 sampai 59 detik.")
+        return
+    }
+
+    if (battleTimerSeconds <= 0) battleTimerSeconds = 60
+
+    autoKickTriggered = false
+    updateBattleTimer()
+
+    val tick = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) {
+                battleTimerRunnable = null
+                return
+            }
+
+            battleTimerSeconds =
+                (battleTimerSeconds - 1).coerceAtLeast(0)
+
+            updateBattleTimer()
+
+            if (
+                !autoKickTriggered &&
+                threshold != null &&
+                battleTimerSeconds == threshold
+            ) {
+                autoKickTriggered = true
+                log("AUTO KICK TERPICU: sisa waktu $threshold detik.")
+                kickAllSelectedTargets()
+            }
+
+            if (battleTimerSeconds == 0) {
+                battleTimerRunnable = null
+                log("BATTLE TIMER SELESAI.")
+                toast("Battle timer selesai.")
+            } else {
+                ui.postDelayed(this, 1000L)
+            }
+        }
+    }
+
+    battleTimerRunnable = tick
+    ui.postDelayed(tick, 1000L)
+
+    toast(
+        if (threshold != null)
+            "Timer aktif. Pemicu $threshold detik."
+        else
+            "Timer server dimulai."
+    )
+}
 
 private fun startBattleTimerFromServer(
     account: Account,
     room: String
 ) {
-    if (room !in account.joinedRooms) return
-    if (battleTimerRunnable != null) return
+    if (room !in account.joinedRooms ||
+        battleTimerRunnable != null
+    ) return
 
     battleTimerSeconds = 60
+    autoKickTriggered = false
     updateBattleTimer()
 
     log(
+        "${account.username}: HAS BEEN STARTED " +
+        "terdeteksi di room $room."
+    )
 
-private fun startBattleTimerFromServer(
-    account: Account,
-    room: String
-) {
-    if (room !in account.joinedRooms) return
-    if (battleTimerRunnable != null) return
-
-    battleTimerSeconds = 60
-    updateBattleTimer()
-
-    log("${account.username}: HAS BEEN STARTED di room $room")
     startBattleTimer(requireThreshold = false)
 }
 
@@ -1017,79 +1071,6 @@ private fun resetBattleTimer() {
 
     updateBattleTimer()
     toast("Timer di-reset ke 60 detik.")
-}
-
-private fun startBattleTimer(
-    requireThreshold: Boolean = true
-) {
-    if (battleTimerRunnable != null) {
-        toast("Timer sedang berjalan.")
-        return
-    }
-
-    val threshold = kickThresholdInput.text
-        .toString()
-        .trim()
-        .toIntOrNull()
-
-    if (
-        requireThreshold &&
-        (threshold == null || threshold !in 1..59)
-    ) {
-        toast("Isi pemicu antara 1 sampai 59 detik.")
-        return
-    }
-
-    if (battleTimerSeconds <= 0) {
-        battleTimerSeconds = 60
-    }
-
-    autoKickTriggered = false
-
-    val tick = object : Runnable {
-        override fun run() {
-            if (isFinishing || isDestroyed) {
-                battleTimerRunnable = null
-                return
-            }
-
-            battleTimerSeconds--
-            updateBattleTimer()
-
-            if (
-                !autoKickTriggered &&
-                threshold != null &&
-                battleTimerSeconds == threshold
-            ) {
-                autoKickTriggered = true
-
-                log(
-                    "AUTO KICK TERPICU pada $threshold detik tersisa."
-                )
-
-                kickAllSelectedTargets()
-            }
-
-            if (battleTimerSeconds <= 0) {
-                battleTimerRunnable = null
-                toast("Battle timer selesai.")
-                log("Battle timer selesai.")
-            } else {
-                ui.postDelayed(this, 1000L)
-            }
-        }
-    }
-
-    battleTimerRunnable = tick
-    ui.postDelayed(tick, 1000L)
-
-    toast(
-        if (threshold != null) {
-            "Timer aktif. Pemicu $threshold detik."
-        } else {
-            "Timer server dimulai."
-        }
-    )
 }
 
         private fun showAddAccount() {
