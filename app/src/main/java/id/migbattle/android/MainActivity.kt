@@ -295,7 +295,7 @@ private var participantRoom: String = ""
         val page = basePage()
         page.gravity = Gravity.CENTER
 
-        page.addView(label("鈽� INFINITY", 30, cyan, true, Gravity.CENTER))
+        page.addView(label("閳斤拷 INFINITY", 30, cyan, true, Gravity.CENTER))
         page.addView(label("CYBER CONTROL SYSTEM", 13, muted, true, Gravity.CENTER))
         page.addView(label("Buat password utama aplikasi", 16, gray, false, Gravity.CENTER))
 
@@ -513,7 +513,7 @@ private fun renderMain() {
     }
 
     val header = panel()
-    header.addView(label("鈽� INFINITY", 28, cyan, true))
+    header.addView(label("閳斤拷 INFINITY", 28, cyan, true))
     header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
     header.addView(label("Premium Multi Account Console", 14, white))
     root.addView(header)
@@ -614,18 +614,18 @@ addNavButton("COMMAND", "C") {
     selectTab(commandPage)
 }
 
-addNavButton("MULTI ID", "鈾�") {
+addNavButton("MULTI ID", "閳撅拷") {
     selectTab(multiPage)
 }
 
-addNavButton("ETERNAL WAR", "鈿�") {
+addNavButton("ETERNAL WAR", "閳匡拷") {
     selectTab(warPage)
 }
 
-addNavButton("SYSTEM", "鈿�") {
+addNavButton("SYSTEM", "閳匡拷") {
     selectTab(systemPage)
 }
-addNavButton("LIVE CHAT", "鉁�") { selectTab(liveChatPage) }
+addNavButton("LIVE CHAT", "閴侊拷") { selectTab(liveChatPage) }
     // =================================
     // COMMAND CENTER
     // =================================
@@ -788,7 +788,7 @@ kickThresholdInput = edit("Sisa detik untuk kick otomatis (1-59)", false).apply 
 }
 
 timerCard.addView(
-    label("AUTO KICK TRIGGER 鈥� DETIK TERSISA", 12, cyan, true)
+    label("AUTO KICK TRIGGER 閳ワ拷 DETIK TERSISA", 12, cyan, true)
 )
 timerCard.addView(kickThresholdInput)
     timerCard.addView(
@@ -902,7 +902,7 @@ timerCard.addView(kickThresholdInput)
     }
     roomHeader.addView(label("ROOM CHAT", 17, cyan, true))
     roomHeader.addView(label("Masuk ke room untuk mulai melihat percakapan", 11, gray))
-    liveChatStatus = label("鈼� OFFLINE  |  BELUM LOGIN", 12, orange, true)
+    liveChatStatus = label("閳硷拷 OFFLINE  |  BELUM LOGIN", 12, orange, true)
     roomHeader.addView(liveChatStatus)
     chatCard.addView(roomHeader)
 
@@ -919,11 +919,11 @@ timerCard.addView(kickThresholdInput)
     chatCard.addView(loginActions)
 
     chatCard.addView(label("NAMA ROOM", 12, cyan, true))
-    val roomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    val liveChatRoomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     liveChatRoom = edit("Contoh: indonesia", false)
-    roomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
-    roomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
-    chatCard.addView(roomActions)
+    liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
+    liveChatRoomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
+    chatCard.addView(liveChatRoomActions)
 
     chatCard.addView(label("PERCAKAPAN ROOM", 12, cyan, true))
     liveChatScroll = ScrollView(this).apply {
@@ -2488,7 +2488,7 @@ override fun onActivityResult(
                 else -> s
             }
             val bubble = TextView(this).apply {
-                text = if (isSystem) "鈥� $display" else display
+                text = if (isSystem) "閳ワ拷 $display" else display
                 textSize = if (isSystem) 11f else 13f
                 setTextColor(if (isSystem) muted else white)
                 setPadding(dp(11), dp(8), dp(11), dp(8))
@@ -2519,7 +2519,7 @@ override fun onActivityResult(
         if (user.isBlank() || pass.isBlank()) { toast("Isi username dan password."); return }
         if (liveChatSocket != null) { toast("Logout dari sesi lama terlebih dahulu."); return }
         liveChatUsername = user
-        liveChatStatus.text = "鈼� CONNECTING  |  MENGHUBUNGKAN"
+        liveChatStatus.text = "閳硷拷 CONNECTING  |  MENGHUBUNGKAN"
         val req = Request.Builder().url("wss://developer.mig33.id/developer/ws").build()
         liveChatSocket = client.newWebSocket(req, object : WebSocketListener() {
             override fun onMessage(ws: WebSocket, text: String) {
@@ -2531,10 +2531,10 @@ override fun onActivityResult(
                         val p = m.optJSONObject("data")?.optJSONObject("developer")?.optJSONArray("permissions") ?: JSONArray()
                         liveChatCanSend = (0 until p.length()).any { p.optString(it) == "messaging.send" }
                         liveChatConnected = true
-                        liveChatStatus.text = if (liveChatCanSend) "鈼� ONLINE  |  SIAP CHAT" else "鈼� ONLINE  |  TANPA IZIN KIRIM"
+                        liveChatStatus.text = if (liveChatCanSend) "閳硷拷 ONLINE  |  SIAP CHAT" else "閳硷拷 ONLINE  |  TANPA IZIN KIRIM"
                         chatLog("[SYSTEM] Login berhasil sebagai $user")
                     }
-                    "session.replaced" -> { liveChatConnected=false; liveChatCanSend=false; liveChatStatus.text="鈼� SESSION REPLACED" }
+                    "session.replaced" -> { liveChatConnected=false; liveChatCanSend=false; liveChatStatus.text="閳硷拷 SESSION REPLACED" }
                     "error" -> chatLog("[ERROR] " + m.optString("message", m.toString()))
                     "pong" -> Unit
                     else -> {
@@ -2547,10 +2547,10 @@ override fun onActivityResult(
                 }
             }
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="鈼� CONNECTION FAILED"; chatLog("[ERROR] "+t.message) }
+                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="閳硷拷 CONNECTION FAILED"; chatLog("[ERROR] "+t.message) }
             }
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
-                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="鈼� OFFLINE  |  LOGOUT" }
+                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="閳硷拷 OFFLINE  |  LOGOUT" }
             }
         })
     }
@@ -2574,7 +2574,7 @@ override fun onActivityResult(
     private fun disconnectLiveChat() {
         val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatUsername=""
         ws?.close(1000,"logout")
-        if (::liveChatStatus.isInitialized) liveChatStatus.text="鈼� OFFLINE  |  LOGOUT"
+        if (::liveChatStatus.isInitialized) liveChatStatus.text="閳硷拷 OFFLINE  |  LOGOUT"
         chatLog("[SYSTEM] Logout.")
     }
 
