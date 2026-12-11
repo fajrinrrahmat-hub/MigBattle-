@@ -2635,7 +2635,11 @@ override fun onActivityResult(
                             toast("Transfer gagal: $detail")
                         }
                     }
-                    "error" -> chatLog("[ERROR] " + m.optString("message", "Server menolak permintaan."))
+                    "error" -> {
+                        // Tampilkan respons asli server agar penyebab login ditolak terlihat.
+                        chatLog("[ERROR] Respons server: $text")
+                        liveChatStatus.text = "LOGIN DITOLAK SERVER"
+                    }
                     "pong" -> Unit
                     else -> {
                         val data = m.optJSONObject("data") ?: m
