@@ -258,14 +258,14 @@ private val roomParticipants = linkedMapOf<String, String>()
     private var liveChatCreditValue = ""
 private var participantRoom: String = ""
 
-    private val bg = Color.rgb(7, 11, 24)
+    private val bg = Color.rgb(4, 7, 20)
     private val white = Color.rgb(238, 246, 255)
-    private val gray = Color.rgb(180, 194, 213)
-    private val green = Color.rgb(74, 230, 164)
-    private val orange = Color.rgb(255, 176, 76)
-    private val cyan = Color.rgb(50, 220, 255)
-    private val muted = Color.rgb(125, 151, 178)
-    private val panelColor = Color.rgb(16, 27, 47)
+    private val gray = Color.rgb(166, 194, 225)
+    private val green = Color.rgb(0, 205, 255)
+    private val orange = Color.rgb(0, 145, 255)
+    private val cyan = Color.rgb(0, 190, 255)
+    private val muted = Color.rgb(92, 139, 190)
+    private val panelColor = Color.rgb(8, 18, 42)
 
     private class Account(
         val username: String,
@@ -524,8 +524,26 @@ private fun renderMain() {
     }
 
     val header = panel()
-    header.addView(label("INFINITY", 28, cyan, true))
-    header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
+    val brandRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val brandMark = TextView(this).apply {
+        text = "鉁�"
+        textSize = 38f
+        setTextColor(cyan)
+        gravity = Gravity.CENTER
+        setShadowLayer(dp(12).toFloat(), 0f, 0f, cyan)
+        setPadding(dp(4), 0, dp(10), 0)
+    }
+    val brandText = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(label("INFINITY", 28, cyan, true))
+        addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
+    }
+    brandRow.addView(brandMark, LinearLayout.LayoutParams(dp(58), dp(58)))
+    brandRow.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+    header.addView(brandRow)
     header.addView(label("Premium Multi Account Console", 14, white))
     root.addView(header)
 
@@ -595,7 +613,7 @@ fun addNavButton(
     title: String,
     action: () -> Unit
 ) {
-    val gold = Color.rgb(255, 193, 7)
+    val gold = Color.rgb(0, 174, 255)
 
     val button = secondaryButton(title, action).apply {
         textSize = 11f
@@ -905,9 +923,9 @@ timerCard.addView(kickThresholdInput)
         orientation = LinearLayout.VERTICAL
         setPadding(dp(12), dp(10), dp(12), dp(10))
         background = GradientDrawable().apply {
-            setColor(Color.rgb(12, 35, 52))
+            setColor(Color.rgb(7, 24, 52))
             cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), Color.rgb(37, 112, 139))
+            setStroke(dp(1), Color.rgb(0, 105, 205))
         }
     }
     roomHeader.addView(label("ROOM CHAT", 17, cyan, true))
@@ -957,7 +975,7 @@ timerCard.addView(kickThresholdInput)
 
     chatCard.addView(label("PERCAKAPAN ROOM", 12, cyan, true))
     liveChatScroll = ScrollView(this).apply {
-        setBackgroundColor(Color.rgb(5, 14, 25))
+        setBackgroundColor(Color.rgb(3, 8, 22))
         isFillViewport = true
         isVerticalScrollBarEnabled = true
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -997,7 +1015,7 @@ timerCard.addView(kickThresholdInput)
     )
 
     activityLog.setBackgroundColor(
-        Color.rgb(9, 15, 29)
+        Color.rgb(5, 11, 29)
     )
 
     activityLog.setPadding(
@@ -1170,7 +1188,7 @@ setHintTextColor(0xFF000000.toInt())
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                setBackgroundColor(Color.rgb(29, 25, 48))
+                setBackgroundColor(Color.rgb(12, 10, 40))
             }
 
             row.addView(
@@ -1812,9 +1830,9 @@ private fun addParticipant(name: String) {
             isFocusable = true
 
             background = GradientDrawable().apply {
-                setColor(Color.rgb(9, 20, 36))
+                setColor(Color.rgb(6, 15, 38))
                 cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.rgb(35, 75, 105))
+                setStroke(dp(1), Color.rgb(0, 75, 160))
             }
 
             setOnClickListener {
@@ -1868,9 +1886,9 @@ private fun renderKickTargets() {
             setPadding(dp(8), dp(5), dp(8), dp(5))
 
             background = GradientDrawable().apply {
-                setColor(Color.rgb(9, 20, 36))
+                setColor(Color.rgb(6, 15, 38))
                 cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.rgb(35, 75, 105))
+                setStroke(dp(1), Color.rgb(0, 75, 160))
             }
         }
 
@@ -2280,7 +2298,7 @@ private fun panel(): LinearLayout {
         background = GradientDrawable().apply {
             setColor(panelColor)
             cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), Color.rgb(35, 75, 105))
+            setStroke(dp(1), Color.rgb(0, 75, 160))
         }
 
         val params = LinearLayout.LayoutParams(
@@ -2310,7 +2328,7 @@ private fun accentButton(
         text = value
         isAllCaps = false
         textSize = 13f
-        setTextColor(Color.rgb(5, 15, 28))
+        setTextColor(Color.rgb(2, 8, 20))
         typeface = Typeface.DEFAULT_BOLD
 
         background = GradientDrawable().apply {
@@ -2333,7 +2351,7 @@ private fun secondaryButton(
         setTextColor(white)
 
         background = GradientDrawable().apply {
-            setColor(Color.rgb(25, 43, 67))
+            setColor(Color.rgb(8, 27, 60))
             cornerRadius = dp(12).toFloat()
             setStroke(dp(1), cyan)
         }
@@ -2538,9 +2556,9 @@ override fun onActivityResult(
             maxWidth = (resources.displayMetrics.widthPixels * 0.78f).toInt()
             background = GradientDrawable().apply {
                 setColor(when {
-                    isMine -> Color.rgb(16, 78, 91)
-                    isSystem -> Color.rgb(24, 35, 48)
-                    else -> Color.rgb(31, 45, 64)
+                    isMine -> Color.rgb(0, 72, 125)
+                    isSystem -> Color.rgb(12, 22, 42)
+                    else -> Color.rgb(8, 24, 52)
                 })
                 cornerRadius = dp(12).toFloat()
             }
