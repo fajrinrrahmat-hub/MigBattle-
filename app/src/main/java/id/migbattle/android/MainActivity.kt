@@ -245,6 +245,11 @@ private val roomParticipants = linkedMapOf<String, String>()
     private lateinit var liveChatPass: EditText
     private lateinit var liveChatRoom: EditText
     private lateinit var liveChatInput: EditText
+    private lateinit var liveChatContacts: LinearLayout
+    private lateinit var liveChatCredit: TextView
+    private var liveChatCanLeave = false
+    private var liveChatCurrentRoom = ""
+    private var liveChatCreditValue = ""
 private var participantRoom: String = ""
 
     private val bg = Color.rgb(7, 11, 24)
@@ -295,7 +300,7 @@ private var participantRoom: String = ""
         val page = basePage()
         page.gravity = Gravity.CENTER
 
-        page.addView(label("閳斤拷 INFINITY", 30, cyan, true, Gravity.CENTER))
+        page.addView(label("闁虫枻鎷� INFINITY", 30, cyan, true, Gravity.CENTER))
         page.addView(label("CYBER CONTROL SYSTEM", 13, muted, true, Gravity.CENTER))
         page.addView(label("Buat password utama aplikasi", 16, gray, false, Gravity.CENTER))
 
@@ -513,7 +518,7 @@ private fun renderMain() {
     }
 
     val header = panel()
-    header.addView(label("閳斤拷 INFINITY", 28, cyan, true))
+    header.addView(label("闁虫枻鎷� INFINITY", 28, cyan, true))
     header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
     header.addView(label("Premium Multi Account Console", 14, white))
     root.addView(header)
@@ -614,18 +619,18 @@ addNavButton("COMMAND", "C") {
     selectTab(commandPage)
 }
 
-addNavButton("MULTI ID", "閳撅拷") {
+addNavButton("MULTI ID", "闁虫拝鎷�") {
     selectTab(multiPage)
 }
 
-addNavButton("ETERNAL WAR", "閳匡拷") {
+addNavButton("ETERNAL WAR", "闁冲尅鎷�") {
     selectTab(warPage)
 }
 
-addNavButton("SYSTEM", "閳匡拷") {
+addNavButton("SYSTEM", "闁冲尅鎷�") {
     selectTab(systemPage)
 }
-addNavButton("LIVE CHAT", "閴侊拷") { selectTab(liveChatPage) }
+addNavButton("LIVE CHAT", "闁翠緤鎷�") { selectTab(liveChatPage) }
     // =================================
     // COMMAND CENTER
     // =================================
@@ -788,7 +793,7 @@ kickThresholdInput = edit("Sisa detik untuk kick otomatis (1-59)", false).apply 
 }
 
 timerCard.addView(
-    label("AUTO KICK TRIGGER 閳ワ拷 DETIK TERSISA", 12, cyan, true)
+    label("AUTO KICK TRIGGER 闁炽儻鎷� DETIK TERSISA", 12, cyan, true)
 )
 timerCard.addView(kickThresholdInput)
     timerCard.addView(
@@ -902,7 +907,7 @@ timerCard.addView(kickThresholdInput)
     }
     roomHeader.addView(label("ROOM CHAT", 17, cyan, true))
     roomHeader.addView(label("Masuk ke room untuk mulai melihat percakapan", 11, gray))
-    liveChatStatus = label("閳硷拷 OFFLINE  |  BELUM LOGIN", 12, orange, true)
+    liveChatStatus = label("闁崇》鎷� OFFLINE  |  BELUM LOGIN", 12, orange, true)
     roomHeader.addView(liveChatStatus)
     chatCard.addView(roomHeader)
 
@@ -924,6 +929,13 @@ timerCard.addView(kickThresholdInput)
     liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
     liveChatRoomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
     chatCard.addView(liveChatRoomActions)
+    chatCard.addView(secondaryButton("LEAVE ROOM") { leaveLiveChatRoom() })
+    liveChatCredit = label("CREDIT (CR): belum tersedia", 12, orange, true)
+    chatCard.addView(liveChatCredit)
+    chatCard.addView(label("KONTAK / USER ROOM", 12, cyan, true))
+    liveChatContacts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    chatCard.addView(liveChatContacts)
+    renderLiveChatContacts()
 
     chatCard.addView(label("PERCAKAPAN ROOM", 12, cyan, true))
     liveChatScroll = ScrollView(this).apply {
@@ -943,6 +955,7 @@ timerCard.addView(kickThresholdInput)
     val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     liveChatInput = edit("Tulis pesan di sini...", false).apply { maxLines = 3 }
     composer.addView(liveChatInput, LinearLayout.LayoutParams(0, dp(54), 1f))
+    composer.addView(secondaryButton("馃槉") { showLiveChatEmoticons() }, LinearLayout.LayoutParams(dp(54), dp(52)))
     composer.addView(accentButton("SEND") { sendLiveChatMessage() }, LinearLayout.LayoutParams(dp(88), dp(52)))
     chatCard.addView(composer)
     liveChatPage.addView(chatCard)
@@ -2488,7 +2501,7 @@ override fun onActivityResult(
                 else -> s
             }
             val bubble = TextView(this).apply {
-                text = if (isSystem) "閳ワ拷 $display" else display
+                text = if (isSystem) "闁炽儻鎷� $display" else display
                 textSize = if (isSystem) 11f else 13f
                 setTextColor(if (isSystem) muted else white)
                 setPadding(dp(11), dp(8), dp(11), dp(8))
@@ -2519,7 +2532,7 @@ override fun onActivityResult(
         if (user.isBlank() || pass.isBlank()) { toast("Isi username dan password."); return }
         if (liveChatSocket != null) { toast("Logout dari sesi lama terlebih dahulu."); return }
         liveChatUsername = user
-        liveChatStatus.text = "閳硷拷 CONNECTING  |  MENGHUBUNGKAN"
+        liveChatStatus.text = "闁崇》鎷� CONNECTING  |  MENGHUBUNGKAN"
         val req = Request.Builder().url("wss://developer.mig33.id/developer/ws").build()
         liveChatSocket = client.newWebSocket(req, object : WebSocketListener() {
             override fun onMessage(ws: WebSocket, text: String) {
@@ -2530,15 +2543,20 @@ override fun onActivityResult(
                     "session.ready" -> {
                         val p = m.optJSONObject("data")?.optJSONObject("developer")?.optJSONArray("permissions") ?: JSONArray()
                         liveChatCanSend = (0 until p.length()).any { p.optString(it) == "messaging.send" }
+                        liveChatCanLeave = (0 until p.length()).any { p.optString(it) == "rooms.leave" }
                         liveChatConnected = true
-                        liveChatStatus.text = if (liveChatCanSend) "閳硷拷 ONLINE  |  SIAP CHAT" else "閳硷拷 ONLINE  |  TANPA IZIN KIRIM"
+                        liveChatStatus.text = if (liveChatCanSend) "ONLINE | SIAP CHAT" else "ONLINE | TANPA IZIN KIRIM"
+                        updateLiveChatCredit(m)
+                        updateLiveChatContacts(m)
                         chatLog("[SYSTEM] Login berhasil sebagai $user")
                     }
-                    "session.replaced" -> { liveChatConnected=false; liveChatCanSend=false; liveChatStatus.text="閳硷拷 SESSION REPLACED" }
+                    "session.replaced" -> { liveChatConnected=false; liveChatCanSend=false; liveChatStatus.text="闁崇》鎷� SESSION REPLACED" }
                     "error" -> chatLog("[ERROR] " + m.optString("message", m.toString()))
                     "pong" -> Unit
                     else -> {
                         val data = m.optJSONObject("data") ?: m
+                        updateLiveChatCredit(m)
+                        updateLiveChatContacts(m)
                         val body = data.optString("message", data.optString("text", ""))
                         val sender = data.optString("username", data.optString("sender", data.optString("from", "")))
                         if (body.isNotBlank()) chatLog(if (sender.isNotBlank()) "$sender: $body" else body)
@@ -2547,10 +2565,10 @@ override fun onActivityResult(
                 }
             }
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="閳硷拷 CONNECTION FAILED"; chatLog("[ERROR] "+t.message) }
+                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="闁崇》鎷� CONNECTION FAILED"; chatLog("[ERROR] "+t.message) }
             }
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
-                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="閳硷拷 OFFLINE  |  LOGOUT" }
+                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="闁崇》鎷� OFFLINE  |  LOGOUT" }
             }
         })
     }
@@ -2558,9 +2576,76 @@ override fun onActivityResult(
         val room=liveChatRoom.text.toString().trim()
         if (!liveChatConnected || liveChatSocket==null) { toast("Login Live Chat terlebih dahulu."); return }
         if (room.isBlank()) { toast("Isi nama room."); return }
-        liveChatSocket?.send(JSONObject().put("type","room.join").put("room",room).toString())
-        chatLog("[SYSTEM] Permintaan masuk room $room dikirim.")
+        if (liveChatSocket?.send(JSONObject().put("type","room.join").put("room",room).toString()) == true) {
+            liveChatCurrentRoom = room
+            chatLog("[SYSTEM] Permintaan masuk room $room dikirim.")
+        } else toast("Gagal mengirim permintaan Join Room.")
     }
+    private fun leaveLiveChatRoom() {
+        val room = liveChatRoom.text.toString().trim().ifBlank { liveChatCurrentRoom }
+        if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
+        if (room.isBlank()) { toast("Belum ada room untuk ditinggalkan."); return }
+        if (!liveChatCanLeave) { toast("Izin rooms.leave tidak tersedia pada sesi ini."); return }
+        val packet = JSONObject().put("type", "room.leave").put("room", room)
+        if (liveChatSocket?.send(packet.toString()) == true) {
+            liveChatCurrentRoom = ""
+            chatLog("[SYSTEM] Permintaan keluar dari room $room dikirim.")
+        } else toast("Gagal mengirim permintaan Leave Room.")
+    }
+
+    private fun showLiveChatEmoticons() {
+        val emojis = arrayOf("馃榾","馃榿","馃槀","馃ぃ","馃槉","馃槏","馃槝","馃槑","馃槶","馃槨","馃憤","馃憥","馃憦","馃檹","鉂わ笍","馃敟","馃帀","馃挴","馃尮","馃槈")
+        AlertDialog.Builder(this).setTitle("PILIH EMOTICON")
+            .setItems(emojis) { _, which ->
+                val start = liveChatInput.selectionStart.coerceAtLeast(0)
+                liveChatInput.text.insert(start, emojis[which])
+                liveChatInput.setSelection(start + emojis[which].length)
+            }.show()
+    }
+
+    private fun updateLiveChatCredit(message: JSONObject) {
+        val data = message.optJSONObject("data") ?: message
+        val wallet = data.optJSONObject("wallet") ?: data
+        val keys = arrayOf("credit", "credits", "cr", "balance", "wallet_credit")
+        for (key in keys) if (wallet.has(key) && !wallet.isNull(key)) {
+            liveChatCreditValue = wallet.opt(key).toString()
+            break
+        }
+        if (::liveChatCredit.isInitialized && liveChatCreditValue.isNotBlank()) {
+            liveChatCredit.text = "CREDIT (CR): $liveChatCreditValue"
+            liveChatCredit.setTextColor(green)
+        }
+    }
+
+    private fun updateLiveChatContacts(message: JSONObject) {
+        val data = message.optJSONObject("data") ?: message
+        val keys = arrayOf("contacts", "contact_list", "users", "participants", "members")
+        for (key in keys) {
+            val list = data.optJSONArray(key) ?: continue
+            val names = mutableListOf<String>()
+            for (i in 0 until list.length()) {
+                val item = list.opt(i)
+                val name = if (item is JSONObject) item.optString("username", item.optString("nickname", item.optString("name", ""))) else item?.toString().orEmpty()
+                if (name.isNotBlank()) names.add(name.trim())
+            }
+            if (names.isNotEmpty()) runOnUiThread {
+                if (::liveChatContacts.isInitialized) {
+                    liveChatContacts.removeAllViews()
+                    names.distinctBy { it.lowercase() }.take(100).forEach { name ->
+                        liveChatContacts.addView(label("鈥� $name", 12, white))
+                    }
+                }
+            }
+            return
+        }
+    }
+
+    private fun renderLiveChatContacts() {
+        if (!::liveChatContacts.isInitialized) return
+        liveChatContacts.removeAllViews()
+        liveChatContacts.addView(label("Kontak/user akan tampil jika server mengirim datanya.", 11, muted))
+    }
+
     private fun sendLiveChatMessage() {
         val room=liveChatRoom.text.toString().trim()
         val msg=liveChatInput.text.toString().trim()
@@ -2572,9 +2657,9 @@ override fun onActivityResult(
         else toast("Gagal mengirim pesan.")
     }
     private fun disconnectLiveChat() {
-        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatUsername=""
+        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatCanLeave=false; liveChatCurrentRoom=""; liveChatUsername=""
         ws?.close(1000,"logout")
-        if (::liveChatStatus.isInitialized) liveChatStatus.text="閳硷拷 OFFLINE  |  LOGOUT"
+        if (::liveChatStatus.isInitialized) liveChatStatus.text="闁崇》鎷� OFFLINE  |  LOGOUT"
         chatLog("[SYSTEM] Logout.")
     }
 
