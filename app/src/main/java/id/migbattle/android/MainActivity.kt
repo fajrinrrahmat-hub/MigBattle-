@@ -250,7 +250,9 @@ private val roomParticipants = linkedMapOf<String, String>()
     private lateinit var liveChatCredit: TextView
     private var liveChatCanLeave = false
     private var liveChatCanTransfer = false
-
+private var liveChatCurrentRoom = ""
+private var liveChatActiveRoom = ""
+private val liveChatJoinedRooms = linkedSetOf<String>()
     private var liveChatActiveRoom = ""
     private val liveChatJoinedRooms = linkedSetOf<String>()
     private val liveChatRoomHistory = linkedMapOf<String, MutableList<String>>()
