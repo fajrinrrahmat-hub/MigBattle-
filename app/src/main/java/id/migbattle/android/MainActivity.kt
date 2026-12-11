@@ -928,13 +928,17 @@ timerCard.addView(kickThresholdInput)
     loginActions.addView(secondaryButton("LOGOUT") { disconnectLiveChat() }, LinearLayout.LayoutParams(0, dp(48), 1f))
     chatCard.addView(loginActions)
 
-    chatCard.addView(label("NAMA ROOM", 12, cyan, true))
+    // Room input, tombol JOIN, dan tab room aktif berada dalam satu bagian.
+    chatCard.addView(label("ROOM / ROOM AKTIF", 12, cyan, true))
     val liveChatRoomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    liveChatRoom = edit("Contoh: indonesia", false)
+    liveChatRoom = edit("Masukkan nama room", false)
     liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
-    liveChatRoomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
+    liveChatRoomActions.addView(
+        accentButton("JOIN ROOM") { joinLiveChatRoom() },
+        LinearLayout.LayoutParams(dp(116), dp(52))
+    )
+    chatCard.addView(liveChatRoomActions)
 
-    chatCard.addView(label("TAB ROOM AKTIF", 12, cyan, true))
     liveChatRoomTabs = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, dp(3), 0, dp(3))
@@ -2561,7 +2565,7 @@ override fun onActivityResult(
         }
         liveChatJoinedRooms.toList().forEach { room ->
             val active = room.equals(liveChatActiveRoom, true)
-            val tab = secondaryButton((if (active) "閳硷拷 " else "") + room) { selectLiveChatRoom(room) }.apply {
+            val tab = secondaryButton((if (active) "闁崇》鎷� " else "") + room) { selectLiveChatRoom(room) }.apply {
                 textSize = 11f
                 setTextColor(if (active) cyan else white)
                 minWidth = dp(72)
@@ -2690,7 +2694,7 @@ override fun onActivityResult(
     }
 
     private fun showLiveChatEmoticons() {
-        val emojis = arrayOf("棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冦亙", "棣冩", "棣冩", "棣冩", "棣冩", "棣冾樄", "棣冩Ф", "棣冩Ж", "棣冩啢", "棣冩啣", "棣冩啨", "棣冩", "閴傘倧绗�", "棣冩暉", "棣冨竴", "棣冩尨", "棣冩Ь", "棣冦偝")
+        val emojis = arrayOf("妫ｅ啯顬�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啯顬�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啨浜�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ喚妯�", "妫ｅ啯肖", "妫ｅ啯袞", "妫ｅ啯鍟�", "妫ｅ啯鍟�", "妫ｅ啯鍟�", "妫ｅ啯顎�", "闁村倶鍊х粭锟�", "妫ｅ啯鏆�", "妫ｅ啫绔�", "妫ｅ啯灏�", "妫ｅ啯鞋", "妫ｅ啨鍋�")
         AlertDialog.Builder(this).setTitle("PILIH EMOTICON")
             .setItems(emojis) { _, which ->
                 val start = liveChatInput.selectionStart.coerceAtLeast(0)
