@@ -208,7 +208,7 @@ private var diagnosticActive = false
 
 
     private val prefs by lazy {
-        getSharedPreferences("migbattle_vault", MODE_PRIVATE)
+        getSharedPreferences("infinity_vault", MODE_PRIVATE)
     }
 
     private val ui = Handler(Looper.getMainLooper())
@@ -217,7 +217,7 @@ private var diagnosticActive = false
         .build()
 
     private val accounts = mutableListOf<Account>()
-    private val keyAlias = "MIGBATTLE_AES_KEY"
+    private val keyAlias = "INFINITY_AES_KEY"
 
     private lateinit var roomInput: EditText
     private lateinit var targetList: LinearLayout
@@ -234,6 +234,16 @@ private val selectedKickTargets =
 private lateinit var participantCountLabel: TextView
 
 private val roomParticipants = linkedMapOf<String, String>()
+    private var liveChatSocket: WebSocket? = null
+    private var liveChatConnected = false
+    private var liveChatCanSend = false
+    private var liveChatUsername = ""
+    private lateinit var liveChatStatus: TextView
+    private lateinit var liveChatMessages: TextView
+    private lateinit var liveChatUser: EditText
+    private lateinit var liveChatPass: EditText
+    private lateinit var liveChatRoom: EditText
+    private lateinit var liveChatInput: EditText
 private var participantRoom: String = ""
 
     private val bg = Color.rgb(7, 11, 24)
@@ -284,7 +294,7 @@ private var participantRoom: String = ""
         val page = basePage()
         page.gravity = Gravity.CENTER
 
-        page.addView(label("MIGBATTLE", 30, cyan, true, Gravity.CENTER))
+        page.addView(label("鈽� INFINITY", 30, cyan, true, Gravity.CENTER))
         page.addView(label("CYBER CONTROL SYSTEM", 13, muted, true, Gravity.CENTER))
         page.addView(label("Buat password utama aplikasi", 16, gray, false, Gravity.CENTER))
 
@@ -329,14 +339,14 @@ private var participantRoom: String = ""
         val page = basePage()
         page.gravity = Gravity.CENTER
 
-        page.addView(label("MIGBATTLE", 30, cyan, true, Gravity.CENTER))
+        page.addView(label("INFINITY", 30, cyan, true, Gravity.CENTER))
         page.addView(label("CYBER CONTROL SYSTEM", 13, muted, true, Gravity.CENTER))
         page.addView(label("Masukkan password utama", 16, gray, false, Gravity.CENTER))
 
         val input = edit("Password utama", true)
         page.addView(input)
 
-        page.addView(accentButton("BUKA MIGBATTLE") {
+        page.addView(accentButton("BUKA INFINITY") {
             try {
                 val salt = Base64.decode(
                     prefs.getString("master_salt", ""),
@@ -481,6 +491,7 @@ private var participantRoom: String = ""
             toast("Gagal menyimpan akun terenkripsi.")
         }
 
+        disconnectLiveChat()
         accounts.forEach {
             it.manualClose = true
             it.socket?.close(1000, "app locked")
@@ -501,7 +512,7 @@ private fun renderMain() {
     }
 
     val header = panel()
-    header.addView(label("MIGBATTLE", 28, cyan, true))
+    header.addView(label("鈽� INFINITY", 28, cyan, true))
     header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
     header.addView(label("Premium Multi Account Console", 14, white))
     root.addView(header)
@@ -550,12 +561,14 @@ val commandPage = basePage()
 val multiPage = basePage()
 val warPage = basePage()
 val systemPage = basePage()
+val liveChatPage = basePage()
 
 val pages = listOf(
     commandPage,
     multiPage,
     warPage,
-    systemPage
+    systemPage,
+    liveChatPage
 )
 
 fun selectTab(selected: LinearLayout) {
@@ -600,17 +613,18 @@ addNavButton("COMMAND", "C") {
     selectTab(commandPage)
 }
 
-addNavButton("MULTI ID", "♟") {
+addNavButton("MULTI ID", "鈾�") {
     selectTab(multiPage)
 }
 
-addNavButton("ETERNAL WAR", "⚔") {
+addNavButton("ETERNAL WAR", "鈿�") {
     selectTab(warPage)
 }
 
-addNavButton("SYSTEM", "⚙") {
+addNavButton("SYSTEM", "鈿�") {
     selectTab(systemPage)
 }
+addNavButton("LIVE CHAT", "鉁�") { selectTab(liveChatPage) }
     // =================================
     // COMMAND CENTER
     // =================================
@@ -623,7 +637,7 @@ addNavButton("SYSTEM", "⚙") {
 
     commandCard.addView(
         label(
-            "WELCOME TO MIGBATTLE",
+            "WELCOME TO INFINITY",
             19,
             cyan,
             true
@@ -773,7 +787,7 @@ kickThresholdInput = edit("Sisa detik untuk kick otomatis (1-59)", false).apply 
 }
 
 timerCard.addView(
-    label("AUTO KICK TRIGGER — DETIK TERSISA", 12, cyan, true)
+    label("AUTO KICK TRIGGER 鈥� DETIK TERSISA", 12, cyan, true)
 )
 timerCard.addView(kickThresholdInput)
     timerCard.addView(
@@ -871,6 +885,26 @@ timerCard.addView(kickThresholdInput)
 
     warPage.addView(kickCard)
 
+
+    val chatCard = panel()
+    chatCard.addView(sectionTitle("INFINITY // LIVE CHAT"))
+    liveChatStatus = label("STATUS: BELUM LOGIN", 12, orange, true)
+    chatCard.addView(liveChatStatus)
+    chatCard.addView(label("Akun Live Chat terpisah dari 10 akun Multi ID. Gunakan akun berbeda agar sesi tidak saling menggantikan.", 11, gray))
+    liveChatUser = edit("Username Live Chat", false)
+    liveChatPass = edit("Password Live Chat", true)
+    chatCard.addView(liveChatUser); chatCard.addView(liveChatPass)
+    chatCard.addView(accentButton("LOGIN LIVE CHAT") { connectLiveChat() })
+    chatCard.addView(secondaryButton("LOGOUT LIVE CHAT") { disconnectLiveChat() })
+    liveChatRoom = edit("Nama room", false); chatCard.addView(liveChatRoom)
+    chatCard.addView(secondaryButton("ENTER ROOM") { joinLiveChatRoom() })
+    liveChatMessages = label("Belum ada pesan.", 12, gray)
+    liveChatMessages.setBackgroundColor(Color.rgb(9,15,29))
+    chatCard.addView(liveChatMessages)
+    liveChatInput = edit("Tulis pesan...", false); chatCard.addView(liveChatInput)
+    chatCard.addView(accentButton("SEND MESSAGE") { sendLiveChatMessage() })
+    liveChatPage.addView(chatCard)
+
     // =================================
     // SYSTEM
     // =================================
@@ -882,7 +916,7 @@ timerCard.addView(kickThresholdInput)
     )
 
     activityLog = label(
-        "MIGBATTLE SYSTEM READY.",
+        "INFINITY SYSTEM READY.",
         12,
         gray
     )
@@ -922,6 +956,7 @@ timerCard.addView(kickThresholdInput)
     root.addView(multiPage)
     root.addView(warPage)
     root.addView(systemPage)
+    root.addView(liveChatPage)
 
     selectTab(commandPage)
 
@@ -1084,7 +1119,7 @@ setHintTextColor(0xFF000000.toInt())
     private fun removeAccount(account: Account) {
         AlertDialog.Builder(this)
             .setTitle("Hapus ${account.username}?")
-            .setMessage("Akun akan dihapus dari penyimpanan MIGBATTLE.")
+            .setMessage("Akun akan dihapus dari penyimpanan INFINITY.")
             .setNegativeButton("BATAL", null)
             .setPositiveButton("HAPUS") { _, _ ->
                 account.manualClose = true
@@ -1250,7 +1285,7 @@ setHintTextColor(0xFF000000.toInt())
 
         AlertDialog.Builder(this)
             .setTitle("HAPUS SEMUA AKUN?")
-            .setMessage("Semua akun akan diputus dan dihapus dari MIGBATTLE. Tindakan ini tidak dapat dibatalkan.")
+            .setMessage("Semua akun akan diputus dan dihapus dari INFINITY. Tindakan ini tidak dapat dibatalkan.")
             .setNegativeButton("BATAL", null)
             .setPositiveButton("HAPUS SEMUA") { _, _ ->
                 val removed = accounts.size
@@ -2399,6 +2434,71 @@ override fun onActivityResult(
         }
     }
 }
+
+    private fun chatLog(s: String) {
+        if (::liveChatMessages.isInitialized) runOnUiThread {
+            liveChatMessages.text = (liveChatMessages.text.toString() + "\\n" + s).takeLast(8000)
+        }
+    }
+    private fun connectLiveChat() {
+        val user = liveChatUser.text.toString().trim()
+        val pass = liveChatPass.text.toString()
+        if (user.isBlank() || pass.isBlank()) { toast("Isi username dan password."); return }
+        if (liveChatSocket != null) { toast("Logout dari sesi lama terlebih dahulu."); return }
+        liveChatUsername = user
+        liveChatStatus.text = "STATUS: MENGHUBUNGKAN"
+        val req = Request.Builder().url("wss://developer.mig33.id/developer/ws").build()
+        liveChatSocket = client.newWebSocket(req, object : WebSocketListener() {
+            override fun onMessage(ws: WebSocket, text: String) {
+                if (liveChatSocket !== ws) return
+                val m = try { JSONObject(text) } catch (_: Exception) { chatLog(text); return }
+                when (m.optString("type")) {
+                    "auth.required" -> ws.send(JSONObject().put("type","developer.login").put("username",user).put("password",pass).toString())
+                    "session.ready" -> {
+                        val p = m.optJSONObject("data")?.optJSONObject("developer")?.optJSONArray("permissions") ?: JSONArray()
+                        liveChatCanSend = (0 until p.length()).any { p.optString(it) == "messaging.send" }
+                        liveChatConnected = true
+                        liveChatStatus.text = if (liveChatCanSend) "STATUS: ONLINE" else "STATUS: ONLINE 鈥� TANPA IZIN KIRIM"
+                        chatLog("[SYSTEM] Login berhasil sebagai $user")
+                    }
+                    "session.replaced" -> { liveChatConnected=false; liveChatCanSend=false; liveChatStatus.text="STATUS: SESI DIGANTI" }
+                    "error" -> chatLog("[ERROR] " + m.toString())
+                    "pong" -> Unit
+                    else -> chatLog("[SERVER] " + text)
+                }
+            }
+            override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="STATUS: GAGAL"; chatLog("[ERROR] "+t.message) }
+            }
+            override fun onClosed(ws: WebSocket, code: Int, reason: String) {
+                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="STATUS: LOGOUT" }
+            }
+        })
+    }
+    private fun joinLiveChatRoom() {
+        val room=liveChatRoom.text.toString().trim()
+        if (!liveChatConnected || liveChatSocket==null) { toast("Login Live Chat terlebih dahulu."); return }
+        if (room.isBlank()) { toast("Isi nama room."); return }
+        liveChatSocket?.send(JSONObject().put("type","room.join").put("room",room).toString())
+        chatLog("[SYSTEM] Permintaan masuk room $room dikirim.")
+    }
+    private fun sendLiveChatMessage() {
+        val room=liveChatRoom.text.toString().trim()
+        val msg=liveChatInput.text.toString().trim()
+        if (!liveChatConnected || liveChatSocket==null) { toast("Login terlebih dahulu."); return }
+        if (!liveChatCanSend) { toast("Izin messaging.send tidak tersedia."); return }
+        if (room.isBlank() || msg.isBlank()) { toast("Isi room dan pesan."); return }
+        val packet=JSONObject().put("type","room.send_message").put("room",room).put("message",msg)
+        if (liveChatSocket?.send(packet.toString())==true) { chatLog("[ME] $msg"); liveChatInput.setText("") }
+        else toast("Gagal mengirim pesan.")
+    }
+    private fun disconnectLiveChat() {
+        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatUsername=""
+        ws?.close(1000,"logout")
+        if (::liveChatStatus.isInitialized) liveChatStatus.text="STATUS: LOGOUT"
+        chatLog("[SYSTEM] Logout.")
+    }
+
     override fun onDestroy() {
         accounts.forEach {
             it.manualClose = true
