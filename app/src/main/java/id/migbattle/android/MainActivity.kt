@@ -250,7 +250,11 @@ private val roomParticipants = linkedMapOf<String, String>()
     private lateinit var liveChatCredit: TextView
     private var liveChatCanLeave = false
     private var liveChatCanTransfer = false
-    private var liveChatCurrentRoom = ""
+
+    private var liveChatActiveRoom = ""
+    private val liveChatJoinedRooms = linkedSetOf<String>()
+    private val liveChatRoomHistory = linkedMapOf<String, MutableList<String>>()
+    private lateinit var liveChatRoomTabs: LinearLayout
     private var liveChatCreditValue = ""
 private var participantRoom: String = ""
 
@@ -929,7 +933,13 @@ timerCard.addView(kickThresholdInput)
     liveChatRoom = edit("Contoh: indonesia", false)
     liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
     liveChatRoomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
-    chatCard.addView(liveChatRoomActions)
+
+    chatCard.addView(label("TAB ROOM AKTIF", 12, cyan, true))
+    liveChatRoomTabs = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, dp(3), 0, dp(3))
+    }
+    chatCard.addView(liveChatRoomTabs)
     val liveChatWalletActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     liveChatWalletActions.addView(secondaryButton("LEAVE ROOM") { leaveLiveChatRoom() }, LinearLayout.LayoutParams(0, dp(48), 1f))
     liveChatWalletActions.addView(accentButton("TRANSFER CR") { showLiveChatTransferDialog() }, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -2496,44 +2506,83 @@ override fun onActivityResult(
     }
 }
 
-    private fun chatLog(s: String) {
+    private fun chatLog(s: String, room: String = liveChatActiveRoom) {
         if (!::liveChatMessages.isInitialized) return
         if (s.startsWith("[SERVER]") || s.trimStart().startsWith("{")) return
         runOnUiThread {
-            val wasAtBottom = liveChatScroll.scrollY + liveChatScroll.height >= liveChatMessages.height - dp(48)
-            val isMine = s.startsWith("[ME]")
-            val isSystem = s.startsWith("[SYSTEM]") || s.startsWith("[ERROR]")
-            val display = when {
-                isMine -> s.removePrefix("[ME]").trim()
-                isSystem -> s.removePrefix("[SYSTEM]").removePrefix("[ERROR]").trim()
-                else -> s
-            }
-            val bubble = TextView(this).apply {
-                text = display
-                textSize = if (isSystem) 11f else 13f
-                setTextColor(if (isSystem) muted else white)
-                setPadding(dp(11), dp(8), dp(11), dp(8))
-                maxWidth = (resources.displayMetrics.widthPixels * 0.78f).toInt()
-                background = GradientDrawable().apply {
-                    setColor(when {
-                        isMine -> Color.rgb(16, 78, 91)
-                        isSystem -> Color.rgb(24, 35, 48)
-                        else -> Color.rgb(31, 45, 64)
-                    })
-                    cornerRadius = dp(12).toFloat()
-                }
-            }
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = when { isMine -> Gravity.END; isSystem -> Gravity.CENTER; else -> Gravity.START }
-                setPadding(0, dp(3), 0, dp(3))
-                addView(bubble)
-            }
-            liveChatMessages.addView(row)
-            while (liveChatMessages.childCount > 500) liveChatMessages.removeViewAt(0)
-            if (wasAtBottom) liveChatScroll.post { liveChatScroll.fullScroll(View.FOCUS_DOWN) }
+            val key = room.trim().ifBlank { "__system" }.lowercase()
+            val history = liveChatRoomHistory.getOrPut(key) { mutableListOf() }
+            history.add(s)
+            while (history.size > 500) history.removeAt(0)
+            if (key == liveChatActiveRoom.lowercase() || (key == "__system" && liveChatActiveRoom.isBlank())) appendLiveChatLine(s)
         }
     }
+
+    private fun appendLiveChatLine(s: String) {
+        val isMine = s.startsWith("[ME]")
+        val isSystem = s.startsWith("[SYSTEM]") || s.startsWith("[ERROR]")
+        val display = when {
+            isMine -> s.removePrefix("[ME]").trim()
+            isSystem -> s.removePrefix("[SYSTEM]").removePrefix("[ERROR]").trim()
+            else -> s
+        }
+        val bubble = TextView(this).apply {
+            text = display
+            textSize = if (isSystem) 11f else 13f
+            setTextColor(if (isSystem) muted else white)
+            setPadding(dp(11), dp(8), dp(11), dp(8))
+            maxWidth = (resources.displayMetrics.widthPixels * 0.78f).toInt()
+            background = GradientDrawable().apply {
+                setColor(when {
+                    isMine -> Color.rgb(16, 78, 91)
+                    isSystem -> Color.rgb(24, 35, 48)
+                    else -> Color.rgb(31, 45, 64)
+                })
+                cornerRadius = dp(12).toFloat()
+            }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = when { isMine -> Gravity.END; isSystem -> Gravity.CENTER; else -> Gravity.START }
+            setPadding(0, dp(3), 0, dp(3))
+            addView(bubble)
+        }
+        liveChatMessages.addView(row)
+        while (liveChatMessages.childCount > 500) liveChatMessages.removeViewAt(0)
+        liveChatScroll.post { liveChatScroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun renderLiveChatRoomTabs() {
+        if (!::liveChatRoomTabs.isInitialized) return
+        liveChatRoomTabs.removeAllViews()
+        if (liveChatJoinedRooms.isEmpty()) {
+            liveChatRoomTabs.addView(label("Belum ada room aktif.", 11, muted))
+            return
+        }
+        liveChatJoinedRooms.toList().forEach { room ->
+            val active = room.equals(liveChatActiveRoom, true)
+            val tab = secondaryButton((if (active) "鈼� " else "") + room) { selectLiveChatRoom(room) }.apply {
+                textSize = 11f
+                setTextColor(if (active) cyan else white)
+                minWidth = dp(72)
+            }
+            liveChatRoomTabs.addView(tab, LinearLayout.LayoutParams(-2, dp(42)).apply {
+                setMargins(dp(3), 0, dp(3), 0)
+            })
+        }
+    }
+
+    private fun selectLiveChatRoom(room: String) {
+        liveChatActiveRoom = room
+        liveChatCurrentRoom = room
+        if (::liveChatRoom.isInitialized) liveChatRoom.setText(room)
+        if (::liveChatMessages.isInitialized) {
+            liveChatMessages.removeAllViews()
+            liveChatRoomHistory[room.lowercase()]?.forEach { appendLiveChatLine(it) }
+        }
+        renderLiveChatRoomTabs()
+    }
+
     private fun connectLiveChat() {
         val user = liveChatUser.text.toString().trim()
         val pass = liveChatPass.text.toString()
@@ -2591,7 +2640,8 @@ override fun onActivityResult(
                         val body = data.optString("message", data.optString("text", ""))
                         val sender = data.optString("username", data.optString("sender", data.optString("from", "")))
                         if (body.isNotBlank()) {
-                            chatLog(if (sender.isNotBlank()) "$sender: $body" else body)
+                            val room = data.optString("room", m.optString("room", liveChatActiveRoom))
+                            chatLog(if (sender.isNotBlank()) "$sender: $body" else body, room)
                         } else if (m.optString("type").endsWith(".result")) {
                             val status = data.optString("status")
                             if (status.isNotBlank()) chatLog("[SYSTEM] Aksi selesai: " + status)
@@ -2608,28 +2658,39 @@ override fun onActivityResult(
         })
     }
     private fun joinLiveChatRoom() {
-        val room=liveChatRoom.text.toString().trim()
-        if (!liveChatConnected || liveChatSocket==null) { toast("Login Live Chat terlebih dahulu."); return }
+        val room = liveChatRoom.text.toString().trim()
+        if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
         if (room.isBlank()) { toast("Isi nama room."); return }
-        if (liveChatSocket?.send(JSONObject().put("type","room.join").put("room",room).toString()) == true) {
-            liveChatCurrentRoom = room
-            chatLog("[SYSTEM] Permintaan masuk room $room dikirim.")
+        if (liveChatSocket?.send(JSONObject().put("type", "room.join").put("room", room).toString()) == true) {
+            liveChatJoinedRooms.add(room)
+            liveChatRoomHistory.getOrPut(room.lowercase()) { mutableListOf() }
+            selectLiveChatRoom(room)
+            chatLog("[SYSTEM] Permintaan masuk room $room dikirim.", room)
         } else toast("Gagal mengirim permintaan Join Room.")
     }
     private fun leaveLiveChatRoom() {
-        val room = liveChatRoom.text.toString().trim().ifBlank { liveChatCurrentRoom }
+        val room = liveChatRoom.text.toString().trim().ifBlank { liveChatActiveRoom }
         if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
         if (room.isBlank()) { toast("Belum ada room untuk ditinggalkan."); return }
         if (!liveChatCanLeave) { toast("Izin rooms.leave tidak tersedia pada sesi ini."); return }
         val packet = JSONObject().put("type", "room.leave").put("room", room)
         if (liveChatSocket?.send(packet.toString()) == true) {
-            liveChatCurrentRoom = ""
-            chatLog("[SYSTEM] Permintaan keluar dari room $room dikirim.")
+            chatLog("[SYSTEM] Permintaan keluar dari room $room dikirim.", room)
+            liveChatJoinedRooms.removeAll { it.equals(room, true) }
+            val nextRoom = liveChatJoinedRooms.lastOrNull().orEmpty()
+            liveChatActiveRoom = nextRoom
+            liveChatCurrentRoom = nextRoom
+            if (::liveChatRoom.isInitialized) liveChatRoom.setText(nextRoom)
+            if (::liveChatMessages.isInitialized) {
+                liveChatMessages.removeAllViews()
+                if (nextRoom.isNotBlank()) liveChatRoomHistory[nextRoom.lowercase()]?.forEach { appendLiveChatLine(it) }
+            }
+            renderLiveChatRoomTabs()
         } else toast("Gagal mengirim permintaan Leave Room.")
     }
 
     private fun showLiveChatEmoticons() {
-        val emojis = arrayOf("馃榾","馃槂","馃槃","馃榿","馃槅","馃槄","馃槀","馃ぃ","馃槉","馃槏","馃槝","馃槑","馃槶","馃槨","馃憤","馃憥","馃憦","馃檹","鉂わ笍","馃敟","馃帀","馃挴","馃尮","馃槈")
+        val emojis = arrayOf("馃榾", "馃槂", "馃槃", "馃榿", "馃槅", "馃槀", "馃ぃ", "馃槉", "馃槏", "馃槝", "馃槑", "馃", "馃槶", "馃槨", "馃憤", "馃憥", "馃憦", "馃檹", "鉂わ笍", "馃敟", "馃帀", "馃挴", "馃槾", "馃コ")
         AlertDialog.Builder(this).setTitle("PILIH EMOTICON")
             .setItems(emojis) { _, which ->
                 val start = liveChatInput.selectionStart.coerceAtLeast(0)
@@ -2691,14 +2752,18 @@ override fun onActivityResult(
     }
 
     private fun sendLiveChatMessage() {
-        val room=liveChatRoom.text.toString().trim()
-        val msg=liveChatInput.text.toString().trim()
-        if (!liveChatConnected || liveChatSocket==null) { toast("Login terlebih dahulu."); return }
+        val room = liveChatRoom.text.toString().trim().ifBlank { liveChatActiveRoom }
+        val msg = liveChatInput.text.toString().trim()
+        if (!liveChatConnected || liveChatSocket == null) { toast("Login terlebih dahulu."); return }
         if (!liveChatCanSend) { toast("Izin messaging.send tidak tersedia."); return }
-        if (room.isBlank() || msg.isBlank()) { toast("Isi room dan pesan."); return }
-        val packet=JSONObject().put("type","room.send_message").put("room",room).put("message",msg)
-        if (liveChatSocket?.send(packet.toString())==true) { chatLog("[ME] $msg"); liveChatInput.setText("") }
-        else toast("Gagal mengirim pesan.")
+        if (room.isBlank() || msg.isBlank()) { toast("Pilih atau masukkan room terlebih dahulu."); return }
+        val packet = JSONObject().put("type", "room.send_message").put("room", room).put("message", msg)
+        if (liveChatSocket?.send(packet.toString()) == true) {
+            if (liveChatJoinedRooms.none { it.equals(room, true) }) liveChatJoinedRooms.add(room)
+            selectLiveChatRoom(room)
+            chatLog("[ME] $msg", room)
+            liveChatInput.setText("")
+        } else toast("Gagal mengirim pesan.")
     }
     private fun showLiveChatTransferDialog() {
         if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
@@ -2737,7 +2802,8 @@ override fun onActivityResult(
     }
 
     private fun disconnectLiveChat() {
-        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatCanLeave=false; liveChatCanTransfer=false; liveChatCurrentRoom=""; liveChatUsername=""
+        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatCanLeave=false; liveChatCanTransfer=false; liveChatCurrentRoom=""; liveChatActiveRoom=""; liveChatJoinedRooms.clear(); liveChatUsername=""
+        if (::liveChatRoomTabs.isInitialized) renderLiveChatRoomTabs()
         ws?.close(1000,"logout")
         if (::liveChatStatus.isInitialized) liveChatStatus.text="OFFLINE | LOGOUT"
         chatLog("[SYSTEM] Logout.")
