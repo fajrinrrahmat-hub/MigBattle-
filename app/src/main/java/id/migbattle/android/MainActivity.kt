@@ -975,7 +975,7 @@ timerCard.addView(kickThresholdInput)
     val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     liveChatInput = edit("Tulis pesan di sini...", false).apply { maxLines = 3 }
     composer.addView(liveChatInput, LinearLayout.LayoutParams(0, dp(54), 1f))
-    composer.addView(secondaryButton("EMOJI") { showLiveChatEmoticons() }, LinearLayout.LayoutParams(dp(76), dp(52)))
+    // Tombol emoji dihapus sementara sesuai permintaan.
     composer.addView(accentButton("SEND") { sendLiveChatMessage() }, LinearLayout.LayoutParams(dp(88), dp(52)))
     chatCard.addView(composer)
     liveChatPage.addView(chatCard)
@@ -2565,7 +2565,7 @@ override fun onActivityResult(
         }
         liveChatJoinedRooms.toList().forEach { room ->
             val active = room.equals(liveChatActiveRoom, true)
-            val tab = secondaryButton((if (active) "闁崇》鎷� " else "") + room) { selectLiveChatRoom(room) }.apply {
+            val tab = secondaryButton(room) { selectLiveChatRoom(room) }.apply {
                 textSize = 11f
                 setTextColor(if (active) cyan else white)
                 minWidth = dp(72)
@@ -2691,16 +2691,6 @@ override fun onActivityResult(
             }
             renderLiveChatRoomTabs()
         } else toast("Gagal mengirim permintaan Leave Room.")
-    }
-
-    private fun showLiveChatEmoticons() {
-        val emojis = arrayOf("妫ｅ啯顬�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啯顬�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啨浜�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ啯顫�", "妫ｅ喚妯�", "妫ｅ啯肖", "妫ｅ啯袞", "妫ｅ啯鍟�", "妫ｅ啯鍟�", "妫ｅ啯鍟�", "妫ｅ啯顎�", "闁村倶鍊х粭锟�", "妫ｅ啯鏆�", "妫ｅ啫绔�", "妫ｅ啯灏�", "妫ｅ啯鞋", "妫ｅ啨鍋�")
-        AlertDialog.Builder(this).setTitle("PILIH EMOTICON")
-            .setItems(emojis) { _, which ->
-                val start = liveChatInput.selectionStart.coerceAtLeast(0)
-                liveChatInput.text.insert(start, emojis[which])
-                liveChatInput.setSelection(start + emojis[which].length)
-            }.show()
     }
 
     private fun updateLiveChatCredit(message: JSONObject) {
