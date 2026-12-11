@@ -250,7 +250,7 @@ private val roomParticipants = linkedMapOf<String, String>()
     private lateinit var liveChatCredit: TextView
     private var liveChatCanLeave = false
     private var liveChatCanTransfer = false
-    private var liveChatCurrentRoom = ""
+
     private var liveChatActiveRoom = ""
     private val liveChatJoinedRooms = linkedSetOf<String>()
     private val liveChatRoomHistory = linkedMapOf<String, MutableList<String>>()
@@ -258,14 +258,14 @@ private val roomParticipants = linkedMapOf<String, String>()
     private var liveChatCreditValue = ""
 private var participantRoom: String = ""
 
-    private val bg = Color.rgb(4, 7, 20)
+    private val bg = Color.rgb(7, 11, 24)
     private val white = Color.rgb(238, 246, 255)
-    private val gray = Color.rgb(166, 194, 225)
-    private val green = Color.rgb(0, 205, 255)
-    private val orange = Color.rgb(0, 145, 255)
-    private val cyan = Color.rgb(0, 190, 255)
-    private val muted = Color.rgb(92, 139, 190)
-    private val panelColor = Color.rgb(8, 18, 42)
+    private val gray = Color.rgb(180, 194, 213)
+    private val green = Color.rgb(74, 230, 164)
+    private val orange = Color.rgb(255, 176, 76)
+    private val cyan = Color.rgb(50, 220, 255)
+    private val muted = Color.rgb(125, 151, 178)
+    private val panelColor = Color.rgb(16, 27, 47)
 
     private class Account(
         val username: String,
@@ -524,29 +524,9 @@ private fun renderMain() {
     }
 
     val header = panel()
-    val brandRow = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    val logoId = resources.getIdentifier("infinity_logo", "drawable", packageName)
-    val brandMark = ImageView(this).apply {
-        if (logoId != 0) {
-            setImageResource(logoId)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        } else {
-            contentDescription = "INFINITY logo"
-        }
-        setPadding(dp(2), dp(2), dp(8), dp(2))
-    }
-    val brandText = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        addView(label("INFINITY", 28, cyan, true))
-        addView(label("MIG33 REBORN 鈥� MULTI ID (MAKS. 10 AKUN)", 11, muted, true))
-    }
-    brandRow.addView(brandMark, LinearLayout.LayoutParams(dp(58), dp(58)))
-    brandRow.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
-    header.addView(brandRow)
-    header.addView(label("NEON BLUE CONTROL SYSTEM", 13, white, true))
+    header.addView(label("INFINITY", 28, cyan, true))
+    header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
+    header.addView(label("Premium Multi Account Console", 14, white))
     root.addView(header)
 
     // ACCOUNT STATUS
@@ -581,6 +561,14 @@ val nav = LinearLayout(this).apply {
     gravity = Gravity.CENTER
 }
 
+root.addView(
+    nav,
+    LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        dp(58)
+    )
+)
+
 val commandPage = basePage()
 val multiPage = basePage()
 val warPage = basePage()
@@ -607,10 +595,10 @@ fun addNavButton(
     title: String,
     action: () -> Unit
 ) {
-    val gold = Color.rgb(225, 240, 255)
+    val gold = Color.rgb(255, 193, 7)
 
     val button = secondaryButton(title, action).apply {
-        textSize = 10f
+        textSize = 11f
         minWidth = 0
         minimumWidth = 0
         isAllCaps = false
@@ -632,22 +620,22 @@ fun addNavButton(
     )
 }
 
-addNavButton("鈱俓nHOME") {
+addNavButton("COMMAND") {
     selectTab(commandPage)
 }
 
-addNavButton("鈾橽nMULTI ID") {
+addNavButton("MULTI ID") {
     selectTab(multiPage)
 }
 
-addNavButton("鈿擻nROOM") {
+addNavButton("INFINITY") {
     selectTab(warPage)
 }
 
-addNavButton("鈿橽nSETTING") {
+addNavButton("SYSTEM") {
     selectTab(systemPage)
 }
-addNavButton("鈼廫nLIVE CHAT") { selectTab(liveChatPage) }
+addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     // =================================
     // COMMAND CENTER
     // =================================
@@ -675,37 +663,11 @@ addNavButton("鈼廫nLIVE CHAT") { selectTab(liveChatPage) }
         )
     )
 
-    commandCard.addView(label("MIG33 REBORN 鈥� MULTI ID (MAKS. 10 AKUN)", 12, gray, true))
-    commandCard.addView(label("鈼� ONLINE       鈹�       鈽� KONEKSI: 0", 16, Color.rgb(0, 235, 80), true))
-
-    val homeRoomField = edit("鈱�  Nama room", false)
-    val homeTargetField = edit("鈾�  Username target", false)
-    commandCard.addView(homeRoomField)
-    commandCard.addView(homeTargetField)
-
-    fun homeActionRow(leftText: String, leftAction: () -> Unit, rightText: String, rightAction: () -> Unit) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(accentButton(leftText, leftAction), LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
-        row.addView(accentButton(rightText, rightAction), LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
-        commandCard.addView(row)
-    }
-    homeActionRow("鈾�+  TAMBAH AKUN", { showAddAccount() }, "鈬�  ENTER ROOM", {
-        roomInput.setText(homeRoomField.text.toString().trim())
-        enterRoom()
-        selectTab(warPage)
-    })
-    homeActionRow("鈬�  LEAVE ROOM", { leaveRoom() }, "鈻�  HUBUNGKAN SERVER", { connectAll() })
-    homeActionRow("鈾�  MUAT PESERTA", { roomInput.setText(homeRoomField.text.toString().trim()); loadParticipants(); selectTab(warPage) }, "鈿�  VOTE-KICK", {
-        val target = homeTargetField.text.toString().trim()
-        if (target.isNotEmpty()) {
-            selectedKickTargets[target.lowercase()] = target
-            renderKickTargets()
+    commandCard.addView(
+        accentButton("OPEN INFINITY") {
+            selectTab(warPage)
         }
-        selectTab(warPage)
-        kickAllSelectedTargets()
-    })
-    commandCard.addView(accentButton("鈻�  KUNCI INFINITY") { lockApp() })
-    commandCard.addView(label("0 / 10 AKUN          鈻�  LOG ACTIVITY", 12, white, true))
+    )
 
     commandPage.addView(commandCard)
 
@@ -777,7 +739,7 @@ accountsCard.addView(
     val roomCard = panel()
 
     roomCard.addView(
-        sectionTitle("ROOM CONTROL")
+        sectionTitle("INFINITY // ROOM CONTROL")
     )
 
     roomInput = edit("Enter room name", false)
@@ -937,15 +899,15 @@ timerCard.addView(kickThresholdInput)
 
     // MIG33-STYLE LIVE CHAT ROOM
     val chatCard = panel()
-    chatCard.addView(sectionTitle("LIVE CHAT ROOM"))
+    chatCard.addView(sectionTitle("INFINITY // LIVE CHAT ROOM"))
 
     val roomHeader = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(12), dp(10), dp(12), dp(10))
         background = GradientDrawable().apply {
-            setColor(Color.rgb(7, 24, 52))
+            setColor(Color.rgb(12, 35, 52))
             cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), Color.rgb(0, 105, 205))
+            setStroke(dp(1), Color.rgb(37, 112, 139))
         }
     }
     roomHeader.addView(label("ROOM CHAT", 17, cyan, true))
@@ -966,17 +928,13 @@ timerCard.addView(kickThresholdInput)
     loginActions.addView(secondaryButton("LOGOUT") { disconnectLiveChat() }, LinearLayout.LayoutParams(0, dp(48), 1f))
     chatCard.addView(loginActions)
 
-    // Room input, tombol JOIN, dan tab room aktif berada dalam satu bagian.
-    chatCard.addView(label("ROOM / ROOM AKTIF", 12, cyan, true))
+    chatCard.addView(label("NAMA ROOM", 12, cyan, true))
     val liveChatRoomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    liveChatRoom = edit("Masukkan nama room", false)
+    liveChatRoom = edit("Contoh: indonesia", false)
     liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
-    liveChatRoomActions.addView(
-        accentButton("JOIN ROOM") { joinLiveChatRoom() },
-        LinearLayout.LayoutParams(dp(116), dp(52))
-    )
-    chatCard.addView(liveChatRoomActions)
+    liveChatRoomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
 
+    chatCard.addView(label("TAB ROOM AKTIF", 12, cyan, true))
     liveChatRoomTabs = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, dp(3), 0, dp(3))
@@ -995,7 +953,7 @@ timerCard.addView(kickThresholdInput)
 
     chatCard.addView(label("PERCAKAPAN ROOM", 12, cyan, true))
     liveChatScroll = ScrollView(this).apply {
-        setBackgroundColor(Color.rgb(3, 8, 22))
+        setBackgroundColor(Color.rgb(5, 14, 25))
         isFillViewport = true
         isVerticalScrollBarEnabled = true
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -1013,7 +971,7 @@ timerCard.addView(kickThresholdInput)
     val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     liveChatInput = edit("Tulis pesan di sini...", false).apply { maxLines = 3 }
     composer.addView(liveChatInput, LinearLayout.LayoutParams(0, dp(54), 1f))
-    // Tombol emoji dihapus sementara sesuai permintaan.
+    composer.addView(secondaryButton("EMOJI") { showLiveChatEmoticons() }, LinearLayout.LayoutParams(dp(76), dp(52)))
     composer.addView(accentButton("SEND") { sendLiveChatMessage() }, LinearLayout.LayoutParams(dp(88), dp(52)))
     chatCard.addView(composer)
     liveChatPage.addView(chatCard)
@@ -1035,7 +993,7 @@ timerCard.addView(kickThresholdInput)
     )
 
     activityLog.setBackgroundColor(
-        Color.rgb(5, 11, 29)
+        Color.rgb(9, 15, 29)
     )
 
     activityLog.setPadding(
@@ -1070,14 +1028,6 @@ timerCard.addView(kickThresholdInput)
     root.addView(warPage)
     root.addView(systemPage)
     root.addView(liveChatPage)
-
-    root.addView(
-        nav,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(58)
-        )
-    )
 
     selectTab(commandPage)
 
@@ -1216,7 +1166,7 @@ setHintTextColor(0xFF000000.toInt())
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                setBackgroundColor(Color.rgb(12, 10, 40))
+                setBackgroundColor(Color.rgb(29, 25, 48))
             }
 
             row.addView(
@@ -1858,9 +1808,9 @@ private fun addParticipant(name: String) {
             isFocusable = true
 
             background = GradientDrawable().apply {
-                setColor(Color.rgb(6, 15, 38))
+                setColor(Color.rgb(9, 20, 36))
                 cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.rgb(0, 75, 160))
+                setStroke(dp(1), Color.rgb(35, 75, 105))
             }
 
             setOnClickListener {
@@ -1914,9 +1864,9 @@ private fun renderKickTargets() {
             setPadding(dp(8), dp(5), dp(8), dp(5))
 
             background = GradientDrawable().apply {
-                setColor(Color.rgb(6, 15, 38))
+                setColor(Color.rgb(9, 20, 36))
                 cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.rgb(0, 75, 160))
+                setStroke(dp(1), Color.rgb(35, 75, 105))
             }
         }
 
@@ -2326,7 +2276,7 @@ private fun panel(): LinearLayout {
         background = GradientDrawable().apply {
             setColor(panelColor)
             cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), Color.rgb(0, 75, 160))
+            setStroke(dp(1), Color.rgb(35, 75, 105))
         }
 
         val params = LinearLayout.LayoutParams(
@@ -2356,7 +2306,7 @@ private fun accentButton(
         text = value
         isAllCaps = false
         textSize = 13f
-        setTextColor(Color.rgb(2, 8, 20))
+        setTextColor(Color.rgb(5, 15, 28))
         typeface = Typeface.DEFAULT_BOLD
 
         background = GradientDrawable().apply {
@@ -2379,7 +2329,7 @@ private fun secondaryButton(
         setTextColor(white)
 
         background = GradientDrawable().apply {
-            setColor(Color.rgb(8, 27, 60))
+            setColor(Color.rgb(25, 43, 67))
             cornerRadius = dp(12).toFloat()
             setStroke(dp(1), cyan)
         }
@@ -2584,9 +2534,9 @@ override fun onActivityResult(
             maxWidth = (resources.displayMetrics.widthPixels * 0.78f).toInt()
             background = GradientDrawable().apply {
                 setColor(when {
-                    isMine -> Color.rgb(0, 72, 125)
-                    isSystem -> Color.rgb(12, 22, 42)
-                    else -> Color.rgb(8, 24, 52)
+                    isMine -> Color.rgb(16, 78, 91)
+                    isSystem -> Color.rgb(24, 35, 48)
+                    else -> Color.rgb(31, 45, 64)
                 })
                 cornerRadius = dp(12).toFloat()
             }
@@ -2611,7 +2561,7 @@ override fun onActivityResult(
         }
         liveChatJoinedRooms.toList().forEach { room ->
             val active = room.equals(liveChatActiveRoom, true)
-            val tab = secondaryButton(room) { selectLiveChatRoom(room) }.apply {
+            val tab = secondaryButton((if (active) "閳硷拷 " else "") + room) { selectLiveChatRoom(room) }.apply {
                 textSize = 11f
                 setTextColor(if (active) cyan else white)
                 minWidth = dp(72)
@@ -2737,6 +2687,16 @@ override fun onActivityResult(
             }
             renderLiveChatRoomTabs()
         } else toast("Gagal mengirim permintaan Leave Room.")
+    }
+
+    private fun showLiveChatEmoticons() {
+        val emojis = arrayOf("棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冦亙", "棣冩", "棣冩", "棣冩", "棣冩", "棣冾樄", "棣冩Ф", "棣冩Ж", "棣冩啢", "棣冩啣", "棣冩啨", "棣冩", "閴傘倧绗�", "棣冩暉", "棣冨竴", "棣冩尨", "棣冩Ь", "棣冦偝")
+        AlertDialog.Builder(this).setTitle("PILIH EMOTICON")
+            .setItems(emojis) { _, which ->
+                val start = liveChatInput.selectionStart.coerceAtLeast(0)
+                liveChatInput.text.insert(start, emojis[which])
+                liveChatInput.setSelection(start + emojis[which].length)
+            }.show()
     }
 
     private fun updateLiveChatCredit(message: JSONObject) {
