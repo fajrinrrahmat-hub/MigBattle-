@@ -530,7 +530,8 @@ private fun renderMain() {
     }
     val brandMark = TextView(this).apply {
         text = "鉁�"
-        textSize = 38f
+        textSize = 42f
+        setTypeface(Typeface.DEFAULT_BOLD)
         setTextColor(cyan)
         gravity = Gravity.CENTER
         setShadowLayer(dp(12).toFloat(), 0f, 0f, cyan)
@@ -539,12 +540,12 @@ private fun renderMain() {
     val brandText = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         addView(label("INFINITY", 28, cyan, true))
-        addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
+        addView(label("MIG33 REBORN 鈥� MULTI ID", 11, muted, true))
     }
     brandRow.addView(brandMark, LinearLayout.LayoutParams(dp(58), dp(58)))
     brandRow.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
     header.addView(brandRow)
-    header.addView(label("Premium Multi Account Console", 14, white))
+    header.addView(label("INFINITY 鈥� NEON BLUE CONTROL", 13, white, true))
     root.addView(header)
 
     // ACCOUNT STATUS
@@ -578,14 +579,6 @@ val nav = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER
 }
-
-root.addView(
-    nav,
-    LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        dp(58)
-    )
-)
 
 val commandPage = basePage()
 val multiPage = basePage()
@@ -638,7 +631,7 @@ fun addNavButton(
     )
 }
 
-addNavButton("COMMAND") {
+addNavButton("HOME") {
     selectTab(commandPage)
 }
 
@@ -646,11 +639,11 @@ addNavButton("MULTI ID") {
     selectTab(multiPage)
 }
 
-addNavButton("INFINITY") {
+addNavButton("ROOM") {
     selectTab(warPage)
 }
 
-addNavButton("SYSTEM") {
+addNavButton("SETTING") {
     selectTab(systemPage)
 }
 addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
@@ -757,7 +750,7 @@ accountsCard.addView(
     val roomCard = panel()
 
     roomCard.addView(
-        sectionTitle("INFINITY // ROOM CONTROL")
+        sectionTitle("ROOM CONTROL")
     )
 
     roomInput = edit("Enter room name", false)
@@ -917,7 +910,7 @@ timerCard.addView(kickThresholdInput)
 
     // MIG33-STYLE LIVE CHAT ROOM
     val chatCard = panel()
-    chatCard.addView(sectionTitle("INFINITY // LIVE CHAT ROOM"))
+    chatCard.addView(sectionTitle("LIVE CHAT ROOM"))
 
     val roomHeader = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -1050,6 +1043,14 @@ timerCard.addView(kickThresholdInput)
     root.addView(warPage)
     root.addView(systemPage)
     root.addView(liveChatPage)
+
+    root.addView(
+        nav,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(58)
+        )
+    )
 
     selectTab(commandPage)
 
