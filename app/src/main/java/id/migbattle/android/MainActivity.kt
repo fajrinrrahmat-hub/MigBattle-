@@ -24,6 +24,7 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
+import java.math.BigDecimal
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -248,6 +249,7 @@ private val roomParticipants = linkedMapOf<String, String>()
     private lateinit var liveChatContacts: LinearLayout
     private lateinit var liveChatCredit: TextView
     private var liveChatCanLeave = false
+    private var liveChatCanTransfer = false
     private var liveChatCurrentRoom = ""
     private var liveChatCreditValue = ""
 private var participantRoom: String = ""
@@ -587,12 +589,11 @@ fun selectTab(selected: LinearLayout) {
 
 fun addNavButton(
     title: String,
-    icon: String,
     action: () -> Unit
 ) {
     val gold = Color.rgb(255, 193, 7)
 
-    val button = secondaryButton("$icon\n$title", action).apply {
+    val button = secondaryButton(title, action).apply {
         textSize = 11f
         minWidth = 0
         minimumWidth = 0
@@ -615,22 +616,22 @@ fun addNavButton(
     )
 }
 
-addNavButton("COMMAND", "C") {
+addNavButton("COMMAND") {
     selectTab(commandPage)
 }
 
-addNavButton("MULTI ID", "鈻�") {
+addNavButton("MULTI ID") {
     selectTab(multiPage)
 }
 
-addNavButton("INFINITY", "鈿�") {
+addNavButton("INFINITY") {
     selectTab(warPage)
 }
 
-addNavButton("SYSTEM", "鈿�") {
+addNavButton("SYSTEM") {
     selectTab(systemPage)
 }
-addNavButton("LIVE CHAT", "馃挰") { selectTab(liveChatPage) }
+addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     // =================================
     // COMMAND CENTER
     // =================================
@@ -793,7 +794,7 @@ kickThresholdInput = edit("Sisa detik untuk kick otomatis (1-59)", false).apply 
 }
 
 timerCard.addView(
-    label("AUTO KICK TRIGGER 鈥� DETIK TERSISA", 12, cyan, true)
+    label("AUTO KICK TRIGGER  DETIK TERSISA", 12, cyan, true)
 )
 timerCard.addView(kickThresholdInput)
     timerCard.addView(
@@ -929,7 +930,10 @@ timerCard.addView(kickThresholdInput)
     liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
     liveChatRoomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
     chatCard.addView(liveChatRoomActions)
-    chatCard.addView(secondaryButton("LEAVE ROOM") { leaveLiveChatRoom() })
+    val liveChatWalletActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    liveChatWalletActions.addView(secondaryButton("LEAVE ROOM") { leaveLiveChatRoom() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+    liveChatWalletActions.addView(accentButton("TRANSFER CR") { showLiveChatTransferDialog() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+    chatCard.addView(liveChatWalletActions)
     liveChatCredit = label("CREDIT (CR): belum tersedia", 12, orange, true)
     chatCard.addView(liveChatCredit)
     chatCard.addView(label("KONTAK / USER ROOM", 12, cyan, true))
@@ -941,7 +945,9 @@ timerCard.addView(kickThresholdInput)
     liveChatScroll = ScrollView(this).apply {
         setBackgroundColor(Color.rgb(5, 14, 25))
         isFillViewport = true
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(310)).apply {
+        isVerticalScrollBarEnabled = true
+        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(420)).apply {
             setMargins(0, dp(4), 0, dp(8))
         }
     }
@@ -955,7 +961,7 @@ timerCard.addView(kickThresholdInput)
     val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     liveChatInput = edit("Tulis pesan di sini...", false).apply { maxLines = 3 }
     composer.addView(liveChatInput, LinearLayout.LayoutParams(0, dp(54), 1f))
-    composer.addView(secondaryButton("馃槉") { showLiveChatEmoticons() }, LinearLayout.LayoutParams(dp(54), dp(52)))
+    composer.addView(secondaryButton("EMOJI") { showLiveChatEmoticons() }, LinearLayout.LayoutParams(dp(76), dp(52)))
     composer.addView(accentButton("SEND") { sendLiveChatMessage() }, LinearLayout.LayoutParams(dp(88), dp(52)))
     chatCard.addView(composer)
     liveChatPage.addView(chatCard)
@@ -2282,32 +2288,12 @@ private fun sectionTitle(value: String): TextView {
     }
 }
 
-private fun buttonIconFor(value: String): Int {
-    val v = value.uppercase()
-    return when {
-        "LOGIN" in v || "MASUK" in v || "CONNECT" in v -> android.R.drawable.ic_lock_lock
-        "LOGOUT" in v || "DISCONNECT" in v || "LEAVE" in v -> android.R.drawable.ic_menu_close_clear_cancel
-        "SEND" in v || "KICK" in v || "EXECUTE" in v -> android.R.drawable.ic_menu_send
-        "ADD" in v || "TAMBAH" in v -> android.R.drawable.ic_menu_add
-        "DELETE" in v || "HAPUS" in v || "CLEAR" in v -> android.R.drawable.ic_menu_delete
-        "SAVE" in v -> android.R.drawable.ic_menu_save
-        "LOAD" in v || "MUAT" in v -> android.R.drawable.ic_menu_upload
-        "ROOM" in v || "JOIN" in v || "ENTER" in v -> android.R.drawable.ic_menu_compass
-        "TIMER" in v || "SECONDS" in v -> android.R.drawable.ic_menu_recent_history
-        "SYSTEM" in v || "SETTING" in v -> android.R.drawable.ic_menu_manage
-        "CHAT" in v || "EMOTICON" in v -> android.R.drawable.ic_menu_edit
-        else -> android.R.drawable.ic_menu_info_details
-    }
-}
-
 private fun accentButton(
     value: String,
     action: () -> Unit
 ): Button {
     return Button(this).apply {
         text = value
-        setCompoundDrawablesWithIntrinsicBounds(buttonIconFor(value), 0, 0, 0)
-        compoundDrawablePadding = dp(6)
         isAllCaps = false
         textSize = 13f
         setTextColor(Color.rgb(5, 15, 28))
@@ -2328,8 +2314,6 @@ private fun secondaryButton(
 ): Button {
     return Button(this).apply {
         text = value
-        setCompoundDrawablesWithIntrinsicBounds(buttonIconFor(value), 0, 0, 0)
-        compoundDrawablePadding = dp(6)
         isAllCaps = false
         textSize = 13f
         setTextColor(white)
@@ -2393,8 +2377,6 @@ private fun secondaryButton(
     private fun button(value: String, action: () -> Unit) =
         Button(this).apply {
             text = value
-            setCompoundDrawablesWithIntrinsicBounds(buttonIconFor(value), 0, 0, 0)
-            compoundDrawablePadding = dp(5)
             isAllCaps = false
             textSize = 14f
             setOnClickListener { action() }
@@ -2403,8 +2385,6 @@ private fun secondaryButton(
     private fun smallButton(value: String, action: () -> Unit) =
         Button(this).apply {
             text = value
-            setCompoundDrawablesWithIntrinsicBounds(buttonIconFor(value), 0, 0, 0)
-            compoundDrawablePadding = dp(4)
             isAllCaps = false
             textSize = 10f
             setOnClickListener { action() }
@@ -2518,7 +2498,9 @@ override fun onActivityResult(
 
     private fun chatLog(s: String) {
         if (!::liveChatMessages.isInitialized) return
+        if (s.startsWith("[SERVER]") || s.trimStart().startsWith("{")) return
         runOnUiThread {
+            val wasAtBottom = liveChatScroll.scrollY + liveChatScroll.height >= liveChatMessages.height - dp(48)
             val isMine = s.startsWith("[ME]")
             val isSystem = s.startsWith("[SYSTEM]") || s.startsWith("[ERROR]")
             val display = when {
@@ -2527,7 +2509,7 @@ override fun onActivityResult(
                 else -> s
             }
             val bubble = TextView(this).apply {
-                text = if (isSystem) "鈥� $display" else display
+                text = display
                 textSize = if (isSystem) 11f else 13f
                 setTextColor(if (isSystem) muted else white)
                 setPadding(dp(11), dp(8), dp(11), dp(8))
@@ -2548,8 +2530,8 @@ override fun onActivityResult(
                 addView(bubble)
             }
             liveChatMessages.addView(row)
-            while (liveChatMessages.childCount > 150) liveChatMessages.removeViewAt(0)
-            liveChatScroll.post { liveChatScroll.fullScroll(View.FOCUS_DOWN) }
+            while (liveChatMessages.childCount > 500) liveChatMessages.removeViewAt(0)
+            if (wasAtBottom) liveChatScroll.post { liveChatScroll.fullScroll(View.FOCUS_DOWN) }
         }
     }
     private fun connectLiveChat() {
@@ -2572,6 +2554,7 @@ override fun onActivityResult(
                         val p = developer?.optJSONArray("permissions") ?: JSONArray()
                         liveChatCanSend = (0 until p.length()).any { p.optString(it) == "messaging.send" }
                         liveChatCanLeave = (0 until p.length()).any { p.optString(it) == "rooms.leave" }
+                        liveChatCanTransfer = (0 until p.length()).any { p.optString(it) == "wallet.transfer" }
                         val canReadWallet = (0 until p.length()).any { p.optString(it) == "wallet.read" }
                         liveChatConnected = true
                         liveChatStatus.text = if (liveChatCanSend) "ONLINE | SIAP CHAT" else "ONLINE | TANPA IZIN KIRIM"
@@ -2586,7 +2569,20 @@ override fun onActivityResult(
                     }
                     "session.replaced" -> { liveChatConnected=false; liveChatCanSend=false; liveChatStatus.text="SESSION REPLACED" }
                     "wallet.balance.result" -> updateLiveChatCredit(m)
-                    "error" -> chatLog("[ERROR] " + m.optString("message", m.toString()))
+                    "wallet.transfer.result" -> {
+                        val data = m.optJSONObject("data") ?: JSONObject()
+                        val status = data.optString("status")
+                        updateLiveChatCredit(m)
+                        if (status.equals("transferred", true)) {
+                            chatLog("[SYSTEM] Transfer CR berhasil.")
+                            toast("Transfer CR berhasil.")
+                        } else {
+                            val detail = data.optString("message").ifBlank { status.ifBlank { "Status transfer tidak diketahui." } }
+                            chatLog("[ERROR] Transfer gagal: $detail")
+                            toast("Transfer gagal: $detail")
+                        }
+                    }
+                    "error" -> chatLog("[ERROR] " + m.optString("message", "Server menolak permintaan."))
                     "pong" -> Unit
                     else -> {
                         val data = m.optJSONObject("data") ?: m
@@ -2594,8 +2590,12 @@ override fun onActivityResult(
                         updateLiveChatContacts(m)
                         val body = data.optString("message", data.optString("text", ""))
                         val sender = data.optString("username", data.optString("sender", data.optString("from", "")))
-                        if (body.isNotBlank()) chatLog(if (sender.isNotBlank()) "$sender: $body" else body)
-                        else chatLog("[SERVER] $text")
+                        if (body.isNotBlank()) {
+                            chatLog(if (sender.isNotBlank()) "$sender: $body" else body)
+                        } else if (m.optString("type").endsWith(".result")) {
+                            val status = data.optString("status")
+                            if (status.isNotBlank()) chatLog("[SYSTEM] Aksi selesai: " + status)
+                        }
                     }
                 }
             }
@@ -2676,7 +2676,7 @@ override fun onActivityResult(
                 if (::liveChatContacts.isInitialized) {
                     liveChatContacts.removeAllViews()
                     names.distinctBy { it.lowercase() }.take(100).forEach { name ->
-                        liveChatContacts.addView(label("鈥� $name", 12, white))
+                        liveChatContacts.addView(label(name, 12, white))
                     }
                 }
             }
@@ -2700,8 +2700,44 @@ override fun onActivityResult(
         if (liveChatSocket?.send(packet.toString())==true) { chatLog("[ME] $msg"); liveChatInput.setText("") }
         else toast("Gagal mengirim pesan.")
     }
+    private fun showLiveChatTransferDialog() {
+        if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
+        if (!liveChatCanTransfer) { toast("Izin wallet.transfer tidak tersedia."); return }
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
+        val recipientInput = EditText(this).apply { hint = "Username penerima"; setSingleLine(true); setTextColor(Color.BLACK); setHintTextColor(Color.DKGRAY) }
+        val amountInput = EditText(this).apply { hint = "Jumlah CR"; setSingleLine(true); setTextColor(Color.BLACK); setHintTextColor(Color.DKGRAY); inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
+        val pinInput = EditText(this).apply { hint = "PIN wallet"; setSingleLine(true); setTextColor(Color.BLACK); setHintTextColor(Color.DKGRAY); inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD }
+        form.addView(label("PENERIMA", 12, cyan, true)); form.addView(recipientInput)
+        form.addView(label("JUMLAH CR", 12, cyan, true)); form.addView(amountInput)
+        form.addView(label("PIN", 12, cyan, true)); form.addView(pinInput)
+        val dialog = AlertDialog.Builder(this).setTitle("TRANSFER CREDIT").setView(form).setNegativeButton("BATAL", null).setPositiveButton("SEND", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val recipient = recipientInput.text.toString().trim()
+                val pin = pinInput.text.toString()
+                val amountText = amountInput.text.toString().trim().replace(',', '.')
+                val milliCr = try { BigDecimal(amountText).movePointRight(3).longValueExact() } catch (_: Exception) { 0L }
+                when {
+                    recipient.isBlank() -> toast("Isi username penerima.")
+                    recipient.equals(liveChatUsername, true) -> toast("Penerima tidak boleh sama dengan pengirim.")
+                    milliCr <= 0L -> toast("Jumlah CR tidak valid. Maksimal 3 angka desimal.")
+                    pin.isBlank() -> toast("Isi PIN wallet.")
+                    liveChatSocket == null || !liveChatConnected -> toast("Koneksi terputus.")
+                    else -> {
+                        val packet = JSONObject().put("type", "wallet.transfer").put("to_username", recipient).put("amount_milli_cr", milliCr).put("pin", pin).put("idempotency_key", java.util.UUID.randomUUID().toString())
+                        if (liveChatSocket?.send(packet.toString()) == true) {
+                            chatLog("[SYSTEM] Permintaan transfer dikirim ke " + recipient + ".")
+                            dialog.dismiss()
+                        } else toast("Permintaan transfer gagal dikirim.")
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun disconnectLiveChat() {
-        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatCanLeave=false; liveChatCurrentRoom=""; liveChatUsername=""
+        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatCanLeave=false; liveChatCanTransfer=false; liveChatCurrentRoom=""; liveChatUsername=""
         ws?.close(1000,"logout")
         if (::liveChatStatus.isInitialized) liveChatStatus.text="OFFLINE | LOGOUT"
         chatLog("[SYSTEM] Logout.")
