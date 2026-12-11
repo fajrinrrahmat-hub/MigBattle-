@@ -250,9 +250,7 @@ private val roomParticipants = linkedMapOf<String, String>()
     private lateinit var liveChatCredit: TextView
     private var liveChatCanLeave = false
     private var liveChatCanTransfer = false
-private var liveChatCurrentRoom = ""
-private var liveChatActiveRoom = ""
-private val liveChatJoinedRooms = linkedSetOf<String>()
+    private var liveChatCurrentRoom = ""
     private var liveChatActiveRoom = ""
     private val liveChatJoinedRooms = linkedSetOf<String>()
     private val liveChatRoomHistory = linkedMapOf<String, MutableList<String>>()
@@ -2563,7 +2561,7 @@ override fun onActivityResult(
         }
         liveChatJoinedRooms.toList().forEach { room ->
             val active = room.equals(liveChatActiveRoom, true)
-            val tab = secondaryButton((if (active) "鈼� " else "") + room) { selectLiveChatRoom(room) }.apply {
+            val tab = secondaryButton((if (active) "閳硷拷 " else "") + room) { selectLiveChatRoom(room) }.apply {
                 textSize = 11f
                 setTextColor(if (active) cyan else white)
                 minWidth = dp(72)
@@ -2692,7 +2690,7 @@ override fun onActivityResult(
     }
 
     private fun showLiveChatEmoticons() {
-        val emojis = arrayOf("馃榾", "馃槂", "馃槃", "馃榿", "馃槅", "馃槀", "馃ぃ", "馃槉", "馃槏", "馃槝", "馃槑", "馃", "馃槶", "馃槨", "馃憤", "馃憥", "馃憦", "馃檹", "鉂わ笍", "馃敟", "馃帀", "馃挴", "馃槾", "馃コ")
+        val emojis = arrayOf("棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冦亙", "棣冩", "棣冩", "棣冩", "棣冩", "棣冾樄", "棣冩Ф", "棣冩Ж", "棣冩啢", "棣冩啣", "棣冩啨", "棣冩", "閴傘倧绗�", "棣冩暉", "棣冨竴", "棣冩尨", "棣冩Ь", "棣冦偝")
         AlertDialog.Builder(this).setTitle("PILIH EMOTICON")
             .setItems(emojis) { _, which ->
                 val start = liveChatInput.selectionStart.coerceAtLeast(0)
