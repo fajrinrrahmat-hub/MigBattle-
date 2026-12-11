@@ -528,24 +528,25 @@ private fun renderMain() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val brandMark = TextView(this).apply {
-        text = "鉁�"
-        textSize = 42f
-        setTypeface(Typeface.DEFAULT_BOLD)
-        setTextColor(cyan)
-        gravity = Gravity.CENTER
-        setShadowLayer(dp(12).toFloat(), 0f, 0f, cyan)
-        setPadding(dp(4), 0, dp(10), 0)
+    val logoId = resources.getIdentifier("infinity_logo", "drawable", packageName)
+    val brandMark = ImageView(this).apply {
+        if (logoId != 0) {
+            setImageResource(logoId)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        } else {
+            contentDescription = "INFINITY logo"
+        }
+        setPadding(dp(2), dp(2), dp(8), dp(2))
     }
     val brandText = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         addView(label("INFINITY", 28, cyan, true))
-        addView(label("MIG33 REBORN 鈥� MULTI ID", 11, muted, true))
+        addView(label("MIG33 REBORN 鈥� MULTI ID (MAKS. 10 AKUN)", 11, muted, true))
     }
     brandRow.addView(brandMark, LinearLayout.LayoutParams(dp(58), dp(58)))
     brandRow.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
     header.addView(brandRow)
-    header.addView(label("INFINITY 鈥� NEON BLUE CONTROL", 13, white, true))
+    header.addView(label("NEON BLUE CONTROL SYSTEM", 13, white, true))
     root.addView(header)
 
     // ACCOUNT STATUS
@@ -606,10 +607,10 @@ fun addNavButton(
     title: String,
     action: () -> Unit
 ) {
-    val gold = Color.rgb(0, 174, 255)
+    val gold = Color.rgb(225, 240, 255)
 
     val button = secondaryButton(title, action).apply {
-        textSize = 11f
+        textSize = 10f
         minWidth = 0
         minimumWidth = 0
         isAllCaps = false
@@ -631,22 +632,22 @@ fun addNavButton(
     )
 }
 
-addNavButton("HOME") {
+addNavButton("鈱俓nHOME") {
     selectTab(commandPage)
 }
 
-addNavButton("MULTI ID") {
+addNavButton("鈾橽nMULTI ID") {
     selectTab(multiPage)
 }
 
-addNavButton("ROOM") {
+addNavButton("鈿擻nROOM") {
     selectTab(warPage)
 }
 
-addNavButton("SETTING") {
+addNavButton("鈿橽nSETTING") {
     selectTab(systemPage)
 }
-addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
+addNavButton("鈼廫nLIVE CHAT") { selectTab(liveChatPage) }
     // =================================
     // COMMAND CENTER
     // =================================
@@ -674,11 +675,37 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
         )
     )
 
-    commandCard.addView(
-        accentButton("OPEN INFINITY") {
-            selectTab(warPage)
+    commandCard.addView(label("MIG33 REBORN 鈥� MULTI ID (MAKS. 10 AKUN)", 12, gray, true))
+    commandCard.addView(label("鈼� ONLINE       鈹�       鈽� KONEKSI: 0", 16, Color.rgb(0, 235, 80), true))
+
+    val homeRoomField = edit("鈱�  Nama room", false)
+    val homeTargetField = edit("鈾�  Username target", false)
+    commandCard.addView(homeRoomField)
+    commandCard.addView(homeTargetField)
+
+    fun homeActionRow(leftText: String, leftAction: () -> Unit, rightText: String, rightAction: () -> Unit) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(accentButton(leftText, leftAction), LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        row.addView(accentButton(rightText, rightAction), LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        commandCard.addView(row)
+    }
+    homeActionRow("鈾�+  TAMBAH AKUN", { showAddAccount() }, "鈬�  ENTER ROOM", {
+        roomInput.setText(homeRoomField.text.toString().trim())
+        enterRoom()
+        selectTab(warPage)
+    })
+    homeActionRow("鈬�  LEAVE ROOM", { leaveRoom() }, "鈻�  HUBUNGKAN SERVER", { connectAll() })
+    homeActionRow("鈾�  MUAT PESERTA", { roomInput.setText(homeRoomField.text.toString().trim()); loadParticipants(); selectTab(warPage) }, "鈿�  VOTE-KICK", {
+        val target = homeTargetField.text.toString().trim()
+        if (target.isNotEmpty()) {
+            selectedKickTargets[target.lowercase()] = target
+            renderKickTargets()
         }
-    )
+        selectTab(warPage)
+        kickAllSelectedTargets()
+    })
+    commandCard.addView(accentButton("鈻�  KUNCI INFINITY") { lockApp() })
+    commandCard.addView(label("0 / 10 AKUN          鈻�  LOG ACTIVITY", 12, white, true))
 
     commandPage.addView(commandCard)
 
