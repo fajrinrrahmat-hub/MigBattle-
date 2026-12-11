@@ -250,7 +250,7 @@ private val roomParticipants = linkedMapOf<String, String>()
     private lateinit var liveChatCredit: TextView
     private var liveChatCanLeave = false
     private var liveChatCanTransfer = false
-
+    private var liveChatCurrentRoom = ""
     private var liveChatActiveRoom = ""
     private val liveChatJoinedRooms = linkedSetOf<String>()
     private val liveChatRoomHistory = linkedMapOf<String, MutableList<String>>()
@@ -928,13 +928,17 @@ timerCard.addView(kickThresholdInput)
     loginActions.addView(secondaryButton("LOGOUT") { disconnectLiveChat() }, LinearLayout.LayoutParams(0, dp(48), 1f))
     chatCard.addView(loginActions)
 
-    chatCard.addView(label("NAMA ROOM", 12, cyan, true))
+    // Room input, tombol JOIN, dan tab room aktif berada dalam satu bagian.
+    chatCard.addView(label("ROOM / ROOM AKTIF", 12, cyan, true))
     val liveChatRoomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    liveChatRoom = edit("Contoh: indonesia", false)
+    liveChatRoom = edit("Masukkan nama room", false)
     liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
-    liveChatRoomActions.addView(secondaryButton("JOIN ROOM") { joinLiveChatRoom() }, LinearLayout.LayoutParams(dp(112), dp(52)))
+    liveChatRoomActions.addView(
+        accentButton("JOIN ROOM") { joinLiveChatRoom() },
+        LinearLayout.LayoutParams(dp(116), dp(52))
+    )
+    chatCard.addView(liveChatRoomActions)
 
-    chatCard.addView(label("TAB ROOM AKTIF", 12, cyan, true))
     liveChatRoomTabs = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, dp(3), 0, dp(3))
@@ -971,7 +975,7 @@ timerCard.addView(kickThresholdInput)
     val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     liveChatInput = edit("Tulis pesan di sini...", false).apply { maxLines = 3 }
     composer.addView(liveChatInput, LinearLayout.LayoutParams(0, dp(54), 1f))
-    composer.addView(secondaryButton("EMOJI") { showLiveChatEmoticons() }, LinearLayout.LayoutParams(dp(76), dp(52)))
+    // Tombol emoji dihapus sementara sesuai permintaan.
     composer.addView(accentButton("SEND") { sendLiveChatMessage() }, LinearLayout.LayoutParams(dp(88), dp(52)))
     chatCard.addView(composer)
     liveChatPage.addView(chatCard)
@@ -2561,7 +2565,7 @@ override fun onActivityResult(
         }
         liveChatJoinedRooms.toList().forEach { room ->
             val active = room.equals(liveChatActiveRoom, true)
-            val tab = secondaryButton((if (active) "閳硷拷 " else "") + room) { selectLiveChatRoom(room) }.apply {
+            val tab = secondaryButton(room) { selectLiveChatRoom(room) }.apply {
                 textSize = 11f
                 setTextColor(if (active) cyan else white)
                 minWidth = dp(72)
@@ -2687,16 +2691,6 @@ override fun onActivityResult(
             }
             renderLiveChatRoomTabs()
         } else toast("Gagal mengirim permintaan Leave Room.")
-    }
-
-    private fun showLiveChatEmoticons() {
-        val emojis = arrayOf("棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冩", "棣冦亙", "棣冩", "棣冩", "棣冩", "棣冩", "棣冾樄", "棣冩Ф", "棣冩Ж", "棣冩啢", "棣冩啣", "棣冩啨", "棣冩", "閴傘倧绗�", "棣冩暉", "棣冨竴", "棣冩尨", "棣冩Ь", "棣冦偝")
-        AlertDialog.Builder(this).setTitle("PILIH EMOTICON")
-            .setItems(emojis) { _, which ->
-                val start = liveChatInput.selectionStart.coerceAtLeast(0)
-                liveChatInput.text.insert(start, emojis[which])
-                liveChatInput.setSelection(start + emojis[which].length)
-            }.show()
     }
 
     private fun updateLiveChatCredit(message: JSONObject) {
