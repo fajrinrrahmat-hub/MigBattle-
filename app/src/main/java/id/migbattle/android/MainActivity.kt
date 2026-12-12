@@ -522,11 +522,34 @@ private var participantRoom: String = ""
 private fun renderMain() {
     val root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply {
-            setGradientType(GradientDrawable.RADIAL_GRADIENT)
-            setGradientCenter(0.5f, 0.08f)
-            setGradientRadius(dp(760).toFloat())
-            setColors(intArrayOf(Color.argb(105, 24, 74, 255), Color.argb(68, 112, 45, 220), bg))
+        background = object : android.graphics.drawable.Drawable() {
+            private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds
+                val save = canvas.save()
+                canvas.drawColor(bg)
+                fun glow(x: Float, y: Float, radius: Float, color: Int, strength: Int) {
+                    glowPaint.shader = android.graphics.RadialGradient(
+                        x, y, radius,
+                        intArrayOf(Color.argb(strength, Color.red(color), Color.green(color), Color.blue(color)),
+                            Color.argb(strength / 3, Color.red(color), Color.green(color), Color.blue(color)), Color.TRANSPARENT),
+                        floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(b, glowPaint)
+                    glowPaint.shader = null
+                }
+                val w = b.width().toFloat()
+                val h = b.height().toFloat()
+                glow(w * 0.18f, h * 0.12f, w * 0.92f, Color.rgb(0, 102, 255), 175)
+                glow(w * 0.84f, h * 0.28f, w * 0.78f, Color.rgb(105, 35, 255), 145)
+                glow(w * 0.50f, h * 0.62f, w * 0.88f, Color.rgb(0, 75, 220), 125)
+                glow(w * 0.16f, h * 0.88f, w * 0.72f, Color.rgb(77, 35, 210), 105)
+                canvas.restoreToCount(save)
+            }
+            override fun setAlpha(alpha: Int) { glowPaint.alpha = alpha }
+            override fun setColorFilter(filter: android.graphics.ColorFilter?) { glowPaint.colorFilter = filter }
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
     }
 
@@ -1078,7 +1101,8 @@ timerCard.addView(kickThresholdInput)
 
     setContentView(
         ScrollView(this).apply {
-            setBackgroundColor(bg)
+            setBackgroundColor(Color.TRANSPARENT)
+            isFillViewport = true
             addView(root)
         }
     )
@@ -2392,11 +2416,11 @@ private fun secondaryButton(
     private fun basePage() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(18), dp(16), dp(18))
-        setBackgroundColor(bg)
+        setBackgroundColor(Color.TRANSPARENT)
     }
 
     private fun wrap(view: View) = ScrollView(this).apply {
-        setBackgroundColor(bg)
+        setBackgroundColor(Color.TRANSPARENT)
         addView(view)
     }
 
