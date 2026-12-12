@@ -258,14 +258,15 @@ private val roomParticipants = linkedMapOf<String, String>()
     private var liveChatCreditValue = ""
 private var participantRoom: String = ""
 
-    private val bg = Color.rgb(7, 11, 24)
-    private val white = Color.rgb(238, 246, 255)
-    private val gray = Color.rgb(180, 194, 213)
-    private val green = Color.rgb(74, 230, 164)
-    private val orange = Color.rgb(255, 176, 76)
-    private val cyan = Color.rgb(50, 220, 255)
-    private val muted = Color.rgb(125, 151, 178)
-    private val panelColor = Color.rgb(16, 27, 47)
+    private val bg = Color.rgb(4, 6, 14)
+    private val white = Color.rgb(245, 249, 255)
+    private val gray = Color.rgb(177, 193, 218)
+    private val green = Color.rgb(69, 235, 170)
+    private val orange = Color.rgb(255, 177, 86)
+    private val cyan = Color.rgb(0, 153, 255)
+    private val purple = Color.rgb(151, 71, 255)
+    private val muted = Color.rgb(112, 139, 174)
+    private val panelColor = Color.rgb(10, 17, 34)
 
     private class Account(
         val username: String,
@@ -292,8 +293,9 @@ private var participantRoom: String = ""
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
+        window.statusBarColor = Color.rgb(3, 5, 12)
+        window.navigationBarColor = Color.rgb(3, 5, 12)
+        window.decorView.systemUiVisibility = 0
 
         if (prefs.contains("master_hash")) {
             showUnlock()
@@ -595,7 +597,7 @@ fun addNavButton(
     title: String,
     action: () -> Unit
 ) {
-    val gold = Color.rgb(255, 193, 7)
+    val gold = cyan
 
     val button = secondaryButton(title, action).apply {
         textSize = 11f
@@ -603,6 +605,12 @@ fun addNavButton(
         minimumWidth = 0
         isAllCaps = false
         setTextColor(gold)
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(9, 18, 38))
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(1), if (title == "INFINITY") purple else cyan)
+        }
+        elevation = dp(3).toFloat()
         gravity = Gravity.CENTER
         maxLines = 2
         setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -2275,14 +2283,15 @@ private fun kickAllSelectedTargets() {
 private fun panel(): LinearLayout {
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-
-        background = GradientDrawable().apply {
-            setColor(panelColor)
-            cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), Color.rgb(35, 75, 105))
+        setPadding(dp(17), dp(15), dp(17), dp(15))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(13, 25, 48), panelColor, Color.rgb(8, 13, 27))
+        ).apply {
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.rgb(0, 91, 166))
         }
-
+        elevation = dp(4).toFloat()
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2310,14 +2319,17 @@ private fun accentButton(
         text = value
         isAllCaps = false
         textSize = 13f
-        setTextColor(Color.rgb(5, 15, 28))
+        setTextColor(Color.WHITE)
         typeface = Typeface.DEFAULT_BOLD
-
-        background = GradientDrawable().apply {
-            setColor(cyan)
-            cornerRadius = dp(12).toFloat()
+        minHeight = dp(48)
+        elevation = dp(5).toFloat()
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.rgb(0, 190, 255), Color.rgb(0, 105, 220), Color.rgb(91, 53, 210))
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(83, 190, 255))
         }
-
         setOnClickListener { action() }
     }
 }
@@ -2331,20 +2343,22 @@ private fun secondaryButton(
         isAllCaps = false
         textSize = 13f
         setTextColor(white)
-
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(25, 43, 67))
-            cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), cyan)
+        minHeight = dp(46)
+        elevation = dp(2).toFloat()
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(16, 31, 57), Color.rgb(8, 16, 32))
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(0, 119, 210))
         }
-
         setOnClickListener { action() }
     }
 }
 
     private fun basePage() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(24), dp(24), dp(24), dp(24))
+        setPadding(dp(16), dp(18), dp(16), dp(18))
         setBackgroundColor(bg)
     }
 
@@ -2377,8 +2391,13 @@ private fun secondaryButton(
             hint = hintValue
             textSize = 16f
             setTextColor(white)
-            setHintTextColor(Color.GRAY)
+            setHintTextColor(Color.rgb(112, 139, 174))
             setSingleLine(true)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(8, 15, 30))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(0, 91, 166))
+            }
 
             if (secret) {
                 inputType = InputType.TYPE_CLASS_TEXT or
