@@ -526,9 +526,33 @@ private fun renderMain() {
     }
 
     val header = panel()
-    header.addView(label("INFINITY", 28, cyan, true))
-    header.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
-    header.addView(label("Premium Multi Account Console", 14, white))
+    val brandRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val brandLogo = android.widget.ImageView(this).apply {
+        setImageResource(R.drawable.infinity_hand_logo)
+        contentDescription = "INFINITY hand infinity logo"
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+    }
+    brandRow.addView(
+        brandLogo,
+        LinearLayout.LayoutParams(dp(82), dp(82)).apply {
+            setMargins(0, 0, dp(14), 0)
+        }
+    )
+    val brandText = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    brandText.addView(label("INFINITY", 28, cyan, true))
+    brandText.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
+    brandText.addView(label("Premium Multi Account Console", 14, white))
+    brandRow.addView(
+        brandText,
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    )
+    header.addView(brandRow)
     root.addView(header)
 
     // ACCOUNT STATUS
@@ -597,20 +621,12 @@ fun addNavButton(
     title: String,
     action: () -> Unit
 ) {
-    val gold = cyan
-
-    val button = secondaryButton(title, action).apply {
+    val button = accentButton(title, action).apply {
         textSize = 11f
         minWidth = 0
         minimumWidth = 0
         isAllCaps = false
-        setTextColor(gold)
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(9, 18, 38))
-            cornerRadius = dp(13).toFloat()
-            setStroke(dp(1), if (title == "INFINITY") purple else cyan)
-        }
-        elevation = dp(3).toFloat()
+        setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
         maxLines = 2
         setPadding(dp(2), dp(4), dp(2), dp(4))
