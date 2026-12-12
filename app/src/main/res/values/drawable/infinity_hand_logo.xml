@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+
+    <!-- Two raised fingers -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00C8FF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M45,68 C41,51 34,27 29,17 C26,11 18,13 19,21 L30,72" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#A34BFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M83,68 C87,51 94,27 99,17 C102,11 110,13 109,21 L98,72" />
+
+    <!-- Palm and folded fingers -->
+    <path
+        android:fillColor="#101B45"
+        android:strokeColor="#168BFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M30,69 C23,64 16,70 20,80 L34,108 C40,120 54,122 64,114 C74,122 88,120 94,108 L108,80 C112,70 105,64 98,69 L82,85 L77,65 C75,56 65,55 63,66 L60,85 L50,66 C46,58 37,61 38,71 L40,88 Z" />
+
+    <!-- Luminous infinity orbit -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00D8FF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M7,82 C25,54 45,54 64,82 C83,110 103,110 121,82 C103,54 83,54 64,82 C45,110 25,110 7,82 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#B34BFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M7,82 C25,54 45,54 64,82 C83,110 103,110 121,82" />
+</vector>
