@@ -263,8 +263,8 @@ private var participantRoom: String = ""
     private val gray = Color.rgb(177, 193, 218)
     private val green = Color.rgb(69, 235, 170)
     private val orange = Color.rgb(255, 177, 86)
-    private val cyan = Color.rgb(0, 153, 255)
-    private val purple = Color.rgb(151, 71, 255)
+    private val cyan = Color.rgb(126, 105, 255)
+    private val purple = Color.rgb(204, 76, 255)
     private val muted = Color.rgb(112, 139, 174)
     private val panelColor = Color.rgb(10, 17, 34)
 
@@ -522,7 +522,12 @@ private var participantRoom: String = ""
 private fun renderMain() {
     val root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(bg)
+        background = GradientDrawable().apply {
+            setGradientType(GradientDrawable.RADIAL_GRADIENT)
+            setGradientCenter(0.5f, 0.08f)
+            setGradientRadius(dp(760).toFloat())
+            setColors(intArrayOf(Color.argb(105, 24, 74, 255), Color.argb(68, 112, 45, 220), bg))
+        }
     }
 
     val header = panel()
@@ -545,7 +550,11 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY", 28, cyan, true))
+    brandText.addView(label("INFINITY", 28, cyan, true).apply {
+        typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
+        letterSpacing = 0.075f
+        setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
+    })
     brandText.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
     brandText.addView(label("Premium Multi Account Console", 14, white))
     brandRow.addView(
@@ -622,6 +631,14 @@ fun addNavButton(
     action: () -> Unit
 ) {
     val button = accentButton(title, action).apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.rgb(58, 30, 137), Color.rgb(43, 62, 158), Color.rgb(120, 42, 177))
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(190, 116, 255))
+        }
+        setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(92, 54, 220))
         textSize = 11f
         minWidth = 0
         minimumWidth = 0
@@ -2302,10 +2319,10 @@ private fun panel(): LinearLayout {
         setPadding(dp(17), dp(15), dp(17), dp(15))
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(13, 25, 48), panelColor, Color.rgb(8, 13, 27))
+            intArrayOf(Color.rgb(28, 20, 65), panelColor, Color.rgb(8, 13, 27))
         ).apply {
             cornerRadius = dp(18).toFloat()
-            setStroke(dp(1), Color.rgb(0, 91, 166))
+            setStroke(dp(1), Color.rgb(112, 75, 220))
         }
         elevation = dp(4).toFloat()
         val params = LinearLayout.LayoutParams(
@@ -2410,9 +2427,9 @@ private fun secondaryButton(
             setHintTextColor(Color.rgb(112, 139, 174))
             setSingleLine(true)
             background = GradientDrawable().apply {
-                setColor(Color.rgb(8, 15, 30))
+                setColor(Color.rgb(12, 12, 32))
                 cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), Color.rgb(0, 91, 166))
+                setStroke(dp(1), Color.rgb(112, 75, 220))
             }
 
             if (secret) {
