@@ -741,7 +741,6 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
         scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         adjustViewBounds = true
         setPadding(dp(8), dp(8), dp(8), dp(8))
-        setShadowLayer(dp(16).toFloat(), 0f, 0f, Color.rgb(0, 115, 255))
     }
     commandPage.addView(
         commandLogoBottom,
