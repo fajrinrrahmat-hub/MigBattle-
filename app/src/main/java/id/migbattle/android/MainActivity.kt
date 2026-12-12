@@ -263,8 +263,8 @@ private var participantRoom: String = ""
     private val gray = Color.rgb(177, 193, 218)
     private val green = Color.rgb(69, 235, 170)
     private val orange = Color.rgb(255, 177, 86)
-    private val cyan = Color.rgb(126, 105, 255)
-    private val purple = Color.rgb(204, 76, 255)
+    private val cyan = Color.rgb(0, 174, 255)
+    private val purple = Color.rgb(72, 104, 255)
     private val muted = Color.rgb(112, 139, 174)
     private val panelColor = Color.rgb(10, 17, 34)
 
@@ -541,9 +541,9 @@ private fun renderMain() {
                 val w = b.width().toFloat()
                 val h = b.height().toFloat()
                 glow(w * 0.18f, h * 0.12f, w * 0.92f, Color.rgb(0, 102, 255), 175)
-                glow(w * 0.84f, h * 0.28f, w * 0.78f, Color.rgb(105, 35, 255), 145)
+                glow(w * 0.84f, h * 0.28f, w * 0.78f, Color.rgb(0, 83, 255), 145)
                 glow(w * 0.50f, h * 0.62f, w * 0.88f, Color.rgb(0, 75, 220), 125)
-                glow(w * 0.16f, h * 0.88f, w * 0.72f, Color.rgb(77, 35, 210), 105)
+                glow(w * 0.16f, h * 0.88f, w * 0.72f, Color.rgb(0, 112, 255), 105)
                 canvas.restoreToCount(save)
             }
             override fun setAlpha(alpha: Int) { glowPaint.alpha = alpha }
@@ -578,8 +578,8 @@ private fun renderMain() {
         letterSpacing = 0.075f
         setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
     })
-    brandText.addView(label("NEON CYBER // BATTLE SYSTEM", 11, muted, true))
-    brandText.addView(label("Premium Multi Account Console", 14, white))
+    brandText.addView(label("MIGBATTLE // FINAL REBORN", 11, cyan, true))
+    brandText.addView(label("Created By Gojo", 14, white))
     brandRow.addView(
         brandText,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -656,12 +656,12 @@ fun addNavButton(
     val button = accentButton(title, action).apply {
         background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(58, 30, 137), Color.rgb(43, 62, 158), Color.rgb(120, 42, 177))
+            intArrayOf(Color.rgb(0, 105, 210), Color.rgb(0, 73, 190), Color.rgb(0, 174, 255))
         ).apply {
             cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(190, 116, 255))
+            setStroke(dp(1), Color.rgb(75, 190, 255))
         }
-        setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(92, 54, 220))
+        setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 132, 255))
         textSize = 11f
         minWidth = 0
         minimumWidth = 0
@@ -734,6 +734,23 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     )
 
     commandPage.addView(commandCard)
+
+    val commandLogoBottom = android.widget.ImageView(this).apply {
+        setImageResource(R.drawable.infinity_hand_logo)
+        contentDescription = "INFINITY large command logo"
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        adjustViewBounds = true
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+        setShadowLayer(dp(16).toFloat(), 0f, 0f, Color.rgb(0, 115, 255))
+    }
+    commandPage.addView(
+        commandLogoBottom,
+        LinearLayout.LayoutParams(dp(230), dp(230)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(22)
+            bottomMargin = dp(18)
+        }
+    )
 
     // =================================
     // MULTI ID
@@ -2343,10 +2360,10 @@ private fun panel(): LinearLayout {
         setPadding(dp(17), dp(15), dp(17), dp(15))
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(28, 20, 65), panelColor, Color.rgb(8, 13, 27))
+            intArrayOf(Color.rgb(8, 30, 72), panelColor, Color.rgb(8, 13, 27))
         ).apply {
             cornerRadius = dp(18).toFloat()
-            setStroke(dp(1), Color.rgb(112, 75, 220))
+            setStroke(dp(1), Color.rgb(0, 130, 255))
         }
         elevation = dp(4).toFloat()
         val params = LinearLayout.LayoutParams(
