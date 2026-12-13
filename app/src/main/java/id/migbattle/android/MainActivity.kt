@@ -2217,7 +2217,7 @@ private fun kickAllSelectedTargets() {
             selectedKickTargets.entries.removeAll {
                 it.value.equals(target, true)
             }
-            renderTargetList()
+            renderKickTargets()
             log("Permintaan kick tunggal dikirim untuk $target oleh ${account.username}.")
             toast("Permintaan kick untuk $target dikirim. Periksa hasil dari server.")
         }
