@@ -16,7 +16,6 @@ import android.text.InputType
 import android.util.Base64
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.*
 import okhttp3.*
 import org.json.JSONArray
@@ -81,9 +80,10 @@ private fun startBattleTimer(requireThreshold: Boolean = true) {
                 autoKickTriggered = true
 
                 log(
-                    "WAKTU PEMICU TERCAPAI: sisa waktu $threshold detik. Periksa target dan lakukan tindakan secara manual."
+                    "AUTO KICK TERPICU: sisa waktu $threshold detik."
                 )
-                toast("Waktu pemicu tercapai. Periksa target terlebih dahulu.")
+
+                kickAllSelectedTargets()
             }
 
             if (battleTimerSeconds == 0) {
@@ -565,7 +565,7 @@ private fun renderMain() {
     }
     brandRow.addView(
         brandLogo,
-        LinearLayout.LayoutParams(dp(52), dp(52)).apply {
+        LinearLayout.LayoutParams(dp(82), dp(82)).apply {
             setMargins(0, 0, dp(14), 0)
         }
     )
@@ -573,7 +573,7 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY", 23, cyan, true).apply {
+    brandText.addView(label("INFINITY", 28, cyan, true).apply {
         typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
         letterSpacing = 0.075f
         setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
@@ -623,7 +623,7 @@ root.addView(
     nav,
     LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
-        dp(44)
+        dp(58)
     )
 )
 
@@ -676,7 +676,7 @@ fun addNavButton(
         button,
         LinearLayout.LayoutParams(
             0,
-            dp(38),
+            dp(52),
             1f
         ).apply {
             setMargins(dp(3), dp(2), dp(3), dp(2))
@@ -1105,40 +1105,23 @@ timerCard.addView(kickThresholdInput)
 
     systemPage.addView(securityCard)
 
-    // ADD PAGES: fixed viewport, no outer ScrollView.
-    val pageHost = FrameLayout(this).apply {
-        clipChildren = true
-        clipToPadding = true
-    }
+    // ADD PAGES
 
-    listOf(commandPage, multiPage, warPage, systemPage, liveChatPage).forEach { page ->
-        pageHost.addView(
-            page,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-    }
+    root.addView(commandPage)
+    root.addView(multiPage)
+    root.addView(warPage)
+    root.addView(systemPage)
+    root.addView(liveChatPage)
 
     selectTab(commandPage)
 
-    root.addView(
-        pageHost,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        )
+    setContentView(
+        ScrollView(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            isFillViewport = true
+            addView(root)
+        }
     )
-
-    root.layoutParams = ViewGroup.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.MATCH_PARENT
-    )
-    root.clipChildren = true
-    root.clipToPadding = true
-    setContentView(root)
 }
 
         private fun showAddAccount() {
@@ -1266,32 +1249,26 @@ setHintTextColor(0xFF000000.toInt())
 
         accounts.forEachIndexed { index, account ->
             val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(2), dp(8), dp(2))
-                minimumHeight = dp(32)
-                setBackgroundColor(Color.rgb(17, 29, 49))
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setBackgroundColor(Color.rgb(29, 25, 48))
             }
 
             row.addView(
-                label("ID ${index + 1}  ${account.username}", 12, white, true),
-                LinearLayout.LayoutParams(0, dp(30), 1f)
+                label("ID ${index + 1} - ${account.username}", 14, white, true)
             )
 
             val status = label(
-                if (account.connected) "鈼� ONLINE" else "鈼� OFFLINE",
-                10,
+                if (account.connected) "ONLINE" else "BELUM TERHUBUNG",
+                12,
                 if (account.connected) green else orange
-            ).apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                setPadding(dp(4), 0, 0, 0)
-            }
+            )
 
             account.statusView = status
             row.addView(status)
 
             accountList.addView(row)
-            accountList.addView(space(2))
+            accountList.addView(space(7))
         }
     }
 
