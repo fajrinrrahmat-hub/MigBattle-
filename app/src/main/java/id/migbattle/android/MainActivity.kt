@@ -226,6 +226,9 @@ private lateinit var targetCountLabel: TextView
 
 private val selectedKickTargets =
     linkedMapOf<String, String>()
+    // Penunjuk target dan akun untuk tindakan manual satu per satu.
+    private var nextKickTargetIndex = 0
+    private var nextKickAccountIndex = 0
     private lateinit var accountList: LinearLayout
     private lateinit var diagnosticStatus: TextView
     private lateinit var activityLog: TextView
@@ -2156,7 +2159,6 @@ private fun extractParticipantNames(
 
 private fun kickAllSelectedTargets() {
     val room = roomInput.text.toString().trim()
-
     if (room.isBlank()) {
         toast("Isi nama room terlebih dahulu.")
         return
@@ -2172,56 +2174,49 @@ private fun kickAllSelectedTargets() {
         return
     }
 
-    val target = targets.first()
-    val account = accounts.firstOrNull {
-        it.connected &&
-        it.socket != null &&
-        it.canKick &&
-        room in it.joinedRooms
-    }
+    // Satu tekanan tombol mengirim satu permintaan untuk target berikutnya.
+    // Semua target tetap tersimpan di daftar.
+    val targetIndex = nextKickTargetIndex % targets.size
+    val target = targets[targetIndex]
 
-    if (account == null) {
+    val eligibleAccounts = accounts.filter {
+        it.connected && it.socket != null &&
+        it.canKick && room in it.joinedRooms
+    }
+    if (eligibleAccounts.isEmpty()) {
         toast("Tidak ada akun online dengan izin rooms.kick di room ini.")
+        log("KICK TIDAK DIKIRIM: tidak ada akun yang memenuhi syarat.")
         return
     }
 
-    AlertDialog.Builder(this)
-        .setTitle("KONFIRMASI KICK")
-        .setMessage(
-            "Kirim satu permintaan kick untuk target: $target?\n\n" +
-            "Target tersisa dalam daftar: ${targets.size}"
-        )
-        .setNegativeButton("BATAL", null)
-        .setPositiveButton("KIRIM KICK") { _, _ ->
-            val stillEligible =
-                account.connected &&
-                account.socket != null &&
-                account.canKick &&
-                room in account.joinedRooms
+    val accountIndex = nextKickAccountIndex % eligibleAccounts.size
+    val account = eligibleAccounts[accountIndex]
 
-            if (!stillEligible) {
-                toast("Akun tidak lagi memiliki koneksi atau izin kick.")
-                log("KICK DIBATALKAN: status akun berubah.")
-                return@setPositiveButton
-            }
+    if (!account.connected || account.socket == null ||
+        !account.canKick || room !in account.joinedRooms
+    ) {
+        toast("Status akun berubah. Periksa koneksi dan izin akun.")
+        return
+    }
 
-            send(
-                account,
-                JSONObject()
-                    .put("type", "room.kick")
-                    .put("room", room)
-                    .put("target_username", target)
-            )
+    val sent = send(
+        account,
+        JSONObject()
+            .put("type", "room.kick")
+            .put("room", room)
+            .put("target_username", target)
+    )
 
-            selectedKickTargets.remove(target.lowercase())
-            selectedKickTargets.entries.removeAll {
-                it.value.equals(target, true)
-            }
-            renderKickTargets()
-            log("Permintaan kick tunggal dikirim untuk $target oleh ${account.username}.")
-            toast("Permintaan kick untuk $target dikirim. Periksa hasil dari server.")
-        }
-        .show()
+    if (sent) {
+        nextKickTargetIndex = (targetIndex + 1) % targets.size
+        nextKickAccountIndex = (accountIndex + 1) % eligibleAccounts.size
+        renderKickTargets()
+        log("Satu permintaan untuk $target dikirim melalui ${account.username}. Target tetap tersimpan.")
+        toast("Permintaan untuk $target dikirim. Tekan EXECUTE KICK lagi untuk target berikutnya.")
+    } else {
+        log("Permintaan untuk $target gagal dikirim.")
+        toast("Pengiriman gagal. Periksa koneksi akun.")
+    }
 }
 
     private fun sendParticipants(account: Account, room: String) {
@@ -2235,31 +2230,31 @@ private fun kickAllSelectedTargets() {
 
     
 
-    private fun send(account: Account, data: JSONObject) {
+    private fun send(account: Account, data: JSONObject): Boolean {
         if (!account.connected || account.socket == null) {
             toast("${account.username} belum online.")
-            return
+            return false
         }
 
         when (data.optString("type")) {
             "room.join" -> if (!account.canJoin) {
                 toast("Izin rooms.join tidak tersedia.")
-                return
+                return false
             }
 
             "room.leave" -> if (!account.canLeave) {
                 toast("Izin rooms.leave tidak tersedia.")
-                return
+                return false
             }
 
             "room.participants" -> if (!account.canRead) {
                 toast("Izin rooms.read tidak tersedia.")
-                return
+                return false
             }
 
             "room.kick" -> if (!account.canKick) {
                 toast("Izin rooms.kick tidak tersedia.")
-                return
+                return false
             }
         }
 
@@ -2270,6 +2265,7 @@ private fun kickAllSelectedTargets() {
         } else {
             log("${account.username}: pesan gagal dikirim.")
         }
+        return sent
     }
 
     private fun pingLoop(account: Account, ws: WebSocket) {
