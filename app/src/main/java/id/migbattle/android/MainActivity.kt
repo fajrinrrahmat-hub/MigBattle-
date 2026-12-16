@@ -572,7 +572,7 @@ private fun renderMain() {
     }
     brandRow.addView(
         brandLogo,
-        LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+        LinearLayout.LayoutParams(dp(34), dp(34)).apply {
             setMargins(0, 0, dp(8), 0)
         }
     )
@@ -580,13 +580,13 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY", 22, cyan, true).apply {
+    brandText.addView(label("INFINITY", 19, cyan, true).apply {
         typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
         letterSpacing = 0.075f
         setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
     })
     brandText.addView(label("MIGBATTLE // FINAL REBORN", 11, cyan, true))
-    brandText.addView(label("Created By Gojo", 14, white))
+    brandText.addView(label("Created By Gojo", 12, white))
     brandRow.addView(
         brandText,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -600,12 +600,12 @@ private fun renderMain() {
     }
 
     val accountStat = panel()
-    accountCount = label("0 / 10", 18, cyan, true)
+    accountCount = label("0 / 10", 15, cyan, true)
     accountStat.addView(label("IDENTITIES", 10, muted, true))
     accountStat.addView(accountCount)
 
     val onlineStat = panel()
-    connectionCount = label("ONLINE: 0", 17, green, true)
+    connectionCount = label("ONLINE: 0", 14, green, true)
     onlineStat.addView(label("CONNECTION", 10, muted, true))
     onlineStat.addView(connectionCount)
 
@@ -630,7 +630,7 @@ root.addView(
     nav,
     LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
-        dp(42)
+        dp(34)
     )
 )
 
@@ -837,7 +837,7 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
         accentButton("ENTER ROOM") {
             enterRoom()
         },
-        LinearLayout.LayoutParams(0, dp(48), 1f)
+        LinearLayout.LayoutParams(0, dp(34), 1f)
     )
 
     roomActions.addView(
@@ -915,7 +915,7 @@ timerCard.addView(kickThresholdInput)
         addView(participantList)
     }
     participantsCard.addView(participantScroll, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, dp(112)
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
     ))
     listsRow.addView(participantsCard, LinearLayout.LayoutParams(
         0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
@@ -932,7 +932,7 @@ timerCard.addView(kickThresholdInput)
         addView(targetList)
     }
     kickCard.addView(targetScroll, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, dp(112)
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
     ))
     kickCard.addView(secondaryButton("CLEAR TARGETS") {
         selectedKickTargets.clear()
@@ -945,7 +945,7 @@ timerCard.addView(kickThresholdInput)
     listsRow.addView(kickCard, LinearLayout.LayoutParams(
         0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
     ).apply { setMargins(dp(4), 0, 0, 0) })
-    warPage.addView(listsRow)
+    warPage.addView(listsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
     // MIG33-STYLE LIVE CHAT ROOM
     val chatCard = panel()
@@ -982,7 +982,7 @@ timerCard.addView(kickThresholdInput)
     chatCard.addView(label("ROOM / ROOM AKTIF", 12, cyan, true))
     val liveChatRoomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     liveChatRoom = edit("Masukkan nama room", false)
-    liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(52), 1f))
+    liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(34), 1f))
     liveChatRoomActions.addView(
         accentButton("JOIN ROOM") { joinLiveChatRoom() },
         LinearLayout.LayoutParams(dp(116), dp(52))
@@ -1077,21 +1077,15 @@ timerCard.addView(kickThresholdInput)
 
     // ADD PAGES
 
-    root.addView(commandPage)
-    root.addView(multiPage)
-    root.addView(warPage)
-    root.addView(systemPage)
-    root.addView(liveChatPage)
+    root.addView(commandPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.addView(multiPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.addView(warPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.addView(systemPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.addView(liveChatPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
     selectTab(commandPage)
 
-    setContentView(
-        ScrollView(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            isFillViewport = true
-            addView(root)
-        }
-    )
+    setContentView(root)
 }
 
         private fun showAddAccount() {
@@ -2335,7 +2329,7 @@ private fun kickAllSelectedTargets() {
 private fun panel(): LinearLayout {
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(10), dp(8), dp(10), dp(8))
+        setPadding(dp(7), dp(4), dp(7), dp(4))
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(Color.rgb(8, 30, 72), panelColor, Color.rgb(8, 13, 27))
@@ -2359,7 +2353,7 @@ private fun sectionTitle(value: String): TextView {
         textSize = 13f
         setTextColor(cyan)
         typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, 0, 0, dp(5))
+        setPadding(0, 0, 0, dp(2))
     }
 }
 
@@ -2373,7 +2367,9 @@ private fun accentButton(
         textSize = 13f
         setTextColor(Color.WHITE)
         typeface = Typeface.DEFAULT_BOLD
-        minHeight = dp(38)
+        minHeight = dp(30)
+        minimumHeight = dp(30)
+        setPadding(dp(4), 0, dp(4), 0)
         elevation = dp(5).toFloat()
         background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
@@ -2395,7 +2391,9 @@ private fun secondaryButton(
         isAllCaps = false
         textSize = 13f
         setTextColor(white)
-        minHeight = dp(36)
+        minHeight = dp(30)
+        minimumHeight = dp(30)
+        setPadding(dp(4), 0, dp(4), 0)
         elevation = dp(2).toFloat()
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
@@ -2441,7 +2439,9 @@ private fun secondaryButton(
     private fun edit(hintValue: String, secret: Boolean) =
         EditText(this).apply {
             hint = hintValue
-            textSize = 16f
+            textSize = 13f
+            minHeight = dp(34)
+            minimumHeight = dp(34)
             setTextColor(white)
             setHintTextColor(Color.rgb(112, 139, 174))
             setSingleLine(true)
@@ -2456,7 +2456,7 @@ private fun secondaryButton(
                     InputType.TYPE_TEXT_VARIATION_PASSWORD
             }
 
-            setPadding(dp(6), dp(8), dp(6), dp(8))
+            setPadding(dp(6), dp(3), dp(6), dp(3))
         }
 
     private fun button(value: String, action: () -> Unit) =
