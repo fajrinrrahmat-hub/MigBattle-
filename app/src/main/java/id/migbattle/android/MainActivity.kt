@@ -1267,7 +1267,7 @@ setHintTextColor(0xFF000000.toInt())
                 LinearLayout.LayoutParams(0, dp(23), 1f)
             )
             val status = label(
-                if (account.connected) "鈼� ONLINE" else "鈼� OFFLINE",
+                if (account.connected) "ONLINE" else "OFFLINE",
                 9,
                 if (account.connected) green else orange,
                 true
@@ -2332,7 +2332,7 @@ private fun kickAllSelectedTargets() {
 
     private fun setStatus(account: Account, value: String, color: Int) {
         val online = account.connected && value.equals("ONLINE", true)
-        account.statusView?.text = if (online) "鈼� ONLINE" else "鈼� OFFLINE"
+        account.statusView?.text = if (online) "ONLINE" else "OFFLINE"
         account.statusView?.setTextColor(if (online) green else orange)
         if (!online) {
             account.pingMs = null
