@@ -979,7 +979,7 @@ timerCard.addView(kickThresholdInput)
     chatCard.addView(loginActions)
 
     // Room input, tombol JOIN, dan tab room aktif berada dalam satu bagian.
-    chatCard.addView(label("ROOM / ROOM AKTIF", 12, cyan, true))
+    chatCard.addView(label("ROOM / ROOM AKTIF", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
     val liveChatRoomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     liveChatRoom = edit("Masukkan nama room", false)
     liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(34), 1f))
@@ -991,7 +991,7 @@ timerCard.addView(kickThresholdInput)
 
     liveChatRoomTabs = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        setPadding(0, dp(3), 0, dp(3))
+        setPadding(0, 0, 0, 0)
     }
     chatCard.addView(liveChatRoomTabs)
     val liveChatWalletActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1000,12 +1000,12 @@ timerCard.addView(kickThresholdInput)
     chatCard.addView(liveChatWalletActions)
     liveChatCredit = label("CREDIT (CR): belum tersedia", 12, orange, true)
     chatCard.addView(liveChatCredit)
-    chatCard.addView(label("KONTAK / USER ROOM", 12, cyan, true))
+    chatCard.addView(label("KONTAK / USER ROOM", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
     liveChatContacts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     chatCard.addView(liveChatContacts)
     renderLiveChatContacts()
 
-    chatCard.addView(label("PERCAKAPAN ROOM", 12, cyan, true))
+    chatCard.addView(label("PERCAKAPAN ROOM", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
     liveChatScroll = ScrollView(this).apply {
         setBackgroundColor(Color.rgb(5, 14, 25))
         isFillViewport = true
@@ -1021,14 +1021,14 @@ timerCard.addView(kickThresholdInput)
     }
     liveChatScroll.addView(liveChatMessages)
     chatCard.addView(liveChatScroll)
-    chatCard.addView(label("KIRIM PESAN", 12, cyan, true))
+    chatCard.addView(label("KIRIM PESAN", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
     val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     liveChatInput = edit("Tulis pesan di sini...", false).apply { maxLines = 3 }
     composer.addView(liveChatInput, LinearLayout.LayoutParams(0, dp(54), 1f))
     // Tombol emoji dihapus sementara sesuai permintaan.
     composer.addView(accentButton("SEND") { sendLiveChatMessage() }, LinearLayout.LayoutParams(dp(88), dp(52)))
     chatCard.addView(composer)
-    liveChatPage.addView(chatCard)
+    liveChatPage.addView(chatCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
 
     // =================================
     // SYSTEM
@@ -1050,18 +1050,13 @@ timerCard.addView(kickThresholdInput)
         Color.rgb(9, 15, 29)
     )
 
-    activityLog.setPadding(
-        dp(10),
-        dp(10),
-        dp(10),
-        dp(10)
-    )
+    activityLog.setPadding(dp(6), dp(4), dp(6), dp(4))
 
     logCard.addView(activityLog)
 
     systemPage.addView(logCard)
 
-    val securityCard = panel()
+    val securityCard = panel().apply { setPadding(dp(6), dp(3), dp(6), dp(3)) }
 
     securityCard.addView(
         sectionTitle("SECURITY")
@@ -2631,7 +2626,7 @@ override fun onActivityResult(
         if (!::liveChatRoomTabs.isInitialized) return
         liveChatRoomTabs.removeAllViews()
         if (liveChatJoinedRooms.isEmpty()) {
-            liveChatRoomTabs.addView(label("Belum ada room aktif.", 11, muted))
+            liveChatRoomTabs.addView(label("Belum ada room aktif.", 9, muted).apply { setPadding(0, 0, 0, 0) })
             return
         }
         liveChatJoinedRooms.toList().forEach { room ->
@@ -2641,8 +2636,8 @@ override fun onActivityResult(
                 setTextColor(if (active) cyan else white)
                 minWidth = dp(72)
             }
-            liveChatRoomTabs.addView(tab, LinearLayout.LayoutParams(-2, dp(42)).apply {
-                setMargins(dp(3), 0, dp(3), 0)
+            liveChatRoomTabs.addView(tab, LinearLayout.LayoutParams(-2, dp(26)).apply {
+                setMargins(dp(2), 0, dp(2), 0)
             })
         }
     }
