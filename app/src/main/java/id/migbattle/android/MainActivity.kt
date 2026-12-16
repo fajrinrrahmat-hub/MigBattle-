@@ -898,87 +898,54 @@ timerCard.addView(kickThresholdInput)
 
     warPage.addView(timerCard)
 
-    // LIVE PARTICIPANTS
+    // TWO SIDE-BY-SIDE LIST BOXES: PARTICIPANTS & TARGETS
+    val listsRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.TOP
+    }
 
     val participantsCard = panel()
-
-    participantsCard.addView(
-        sectionTitle("LIVE PARTICIPANTS")
-    )
-
-    participantCountLabel = label(
-        "0 USER TERDETEKSI",
-        12,
-        muted,
-        true
-    )
-
+    participantsCard.addView(sectionTitle("PARTICIPANTS"))
+    participantCountLabel = label("0 USER", 11, muted, true)
     participantsCard.addView(participantCountLabel)
-
-    participantsCard.addView(
-        label(
-            "Pilih username untuk memasukkan ke Target Manager.",
-            11,
-            gray
-        )
-    )
-
-    participantList = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+    participantList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val participantScroll = ScrollView(this).apply {
+        isFillViewport = false
+        isVerticalScrollBarEnabled = true
+        addView(participantList)
     }
-
-    participantsCard.addView(participantList)
-
-    warPage.addView(participantsCard)
-
-    // TARGET MANAGER
+    participantsCard.addView(participantScroll, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, dp(112)
+    ))
+    listsRow.addView(participantsCard, LinearLayout.LayoutParams(
+        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+    ).apply { setMargins(0, 0, dp(4), 0) })
 
     val kickCard = panel()
-
-    kickCard.addView(
-        sectionTitle("TARGET MANAGER")
-    )
-
-    targetCountLabel = label(
-        "0 TARGET DIPILIH",
-        12,
-        cyan,
-        true
-    )
-
+    kickCard.addView(sectionTitle("TARGETS"))
+    targetCountLabel = label("0 TARGET", 11, cyan, true)
     kickCard.addView(targetCountLabel)
-
-    targetList = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+    targetList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val targetScroll = ScrollView(this).apply {
+        isFillViewport = false
+        isVerticalScrollBarEnabled = true
+        addView(targetList)
     }
-
-    kickCard.addView(targetList)
-
-    kickCard.addView(
-        secondaryButton("CLEAR TARGETS") {
-            selectedKickTargets.clear()
-            renderKickTargets()
-            toast("Target dibersihkan.")
-        }
-    )
-
-    kickCard.addView(
-        accentButton("EXECUTE KICK") {
-            kickAllSelectedTargets()
-        }
-    )
-
-    kickCard.addView(
-        label(
-            "Hanya username yang dipilih yang diproses. " +
-            "Aksi mengikuti izin server.",
-            11,
-            muted
-        )
-    )
-
-    warPage.addView(kickCard)
-
+    kickCard.addView(targetScroll, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, dp(112)
+    ))
+    kickCard.addView(secondaryButton("CLEAR TARGETS") {
+        selectedKickTargets.clear()
+        renderKickTargets()
+        toast("Target dibersihkan.")
+    })
+    kickCard.addView(accentButton("EXECUTE KICK") {
+        kickAllSelectedTargets()
+    })
+    listsRow.addView(kickCard, LinearLayout.LayoutParams(
+        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+    ).apply { setMargins(dp(4), 0, 0, 0) })
+    warPage.addView(listsRow)
 
     // MIG33-STYLE LIVE CHAT ROOM
     val chatCard = panel()
