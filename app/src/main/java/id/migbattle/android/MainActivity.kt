@@ -83,7 +83,8 @@ private fun startBattleTimer(requireThreshold: Boolean = true) {
                     "AUTO KICK TERPICU: sisa waktu $threshold detik."
                 )
 
-                kickAllSelectedTargets()
+                log("TIMER SELESAI: periksa target lalu tekan EXECUTE KICK secara manual.")
+                toast("Timer selesai. Kick memerlukan tindakan manual.")
             }
 
             if (battleTimerSeconds == 0) {
@@ -1693,10 +1694,19 @@ if (raw.contains("has been started", ignoreCase = true)) {
 }
 
             "room.kick.queued" -> {
-                log(
-                    "${account.username}: VOTE-KICK MASUK ANTREAN. " +
-                        message.toString().take(250)
-                )
+                val data = message.optJSONObject("data") ?: JSONObject()
+                val status = data.optString("status").ifBlank { "queued" }
+                val detail = data.optString("message")
+                log("${account.username}: SERVER MENERIMA PERMINTAAN KICK. Status: $status" +
+                    if (detail.isNotBlank()) " - $detail" else "")
+            }
+
+            "room.kick.result" -> {
+                val data = message.optJSONObject("data") ?: JSONObject()
+                val status = data.optString("status").ifBlank { "respons diterima" }
+                val detail = data.optString("message")
+                log("${account.username}: HASIL KICK SERVER: $status" +
+                    if (detail.isNotBlank()) " - $detail" else "")
             }
 
             "error" -> {
@@ -2163,42 +2173,32 @@ private fun kickAllSelectedTargets() {
         toast("Isi nama room terlebih dahulu.")
         return
     }
-
     val targets = selectedKickTargets.values
         .map { it.trim() }
         .filter { it.isNotBlank() }
         .distinctBy { it.lowercase() }
-
     if (targets.isEmpty()) {
         toast("Pilih target dari ROOM USER LIST.")
         return
     }
 
-    // Satu tekanan tombol mengirim satu permintaan untuk target berikutnya.
-    // Semua target tetap tersimpan di daftar.
+    // Satu tindakan manual mengirim satu permintaan kick. Hasil voting/antrean
+    // sepenuhnya diproses server sesuai izin dan kebijakan room.
     val targetIndex = nextKickTargetIndex % targets.size
     val target = targets[targetIndex]
-
-    val eligibleAccounts = accounts.filter {
+    val account = accounts.firstOrNull {
         it.connected && it.socket != null &&
-        it.canKick && room in it.joinedRooms
+            it.canKick && room in it.joinedRooms
     }
-    if (eligibleAccounts.isEmpty()) {
+    if (account == null) {
         toast("Tidak ada akun online dengan izin rooms.kick di room ini.")
         log("KICK TIDAK DIKIRIM: tidak ada akun yang memenuhi syarat.")
         return
     }
-
-    val accountIndex = nextKickAccountIndex % eligibleAccounts.size
-    val account = eligibleAccounts[accountIndex]
-
-    if (!account.connected || account.socket == null ||
-        !account.canKick || room !in account.joinedRooms
-    ) {
-        toast("Status akun berubah. Periksa koneksi dan izin akun.")
+    if (target.equals(account.username, true)) {
+        toast("Akun sendiri tidak dapat dipilih sebagai target.")
         return
     }
-
     val sent = send(
         account,
         JSONObject()
@@ -2206,15 +2206,12 @@ private fun kickAllSelectedTargets() {
             .put("room", room)
             .put("target_username", target)
     )
-
     if (sent) {
         nextKickTargetIndex = (targetIndex + 1) % targets.size
-        nextKickAccountIndex = (accountIndex + 1) % eligibleAccounts.size
-        renderKickTargets()
-        log("Satu permintaan untuk $target dikirim melalui ${account.username}. Target tetap tersimpan.")
-        toast("Permintaan untuk $target dikirim. Tekan EXECUTE KICK lagi untuk target berikutnya.")
+        log("Permintaan kick untuk $target dikirim oleh ${account.username}. Menunggu keputusan server.")
+        toast("Permintaan kick dikirim. Status akhir mengikuti respons server.")
     } else {
-        log("Permintaan untuk $target gagal dikirim.")
+        log("Permintaan kick untuk $target gagal dikirim.")
         toast("Pengiriman gagal. Periksa koneksi akun.")
     }
 }
