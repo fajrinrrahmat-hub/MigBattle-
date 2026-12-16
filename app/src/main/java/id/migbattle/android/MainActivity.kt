@@ -292,6 +292,9 @@ private var participantRoom: String = ""
         var pendingLeaveRoom: String? = null
 
         var statusView: TextView? = null
+        var pingView: TextView? = null
+        var lastPingSentAt: Long = 0L
+        var pingMs: Long? = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -569,15 +572,15 @@ private fun renderMain() {
     }
     brandRow.addView(
         brandLogo,
-        LinearLayout.LayoutParams(dp(82), dp(82)).apply {
-            setMargins(0, 0, dp(14), 0)
+        LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            setMargins(0, 0, dp(8), 0)
         }
     )
     val brandText = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY", 28, cyan, true).apply {
+    brandText.addView(label("INFINITY", 22, cyan, true).apply {
         typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
         letterSpacing = 0.075f
         setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
@@ -627,7 +630,7 @@ root.addView(
     nav,
     LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
-        dp(58)
+        dp(42)
     )
 )
 
@@ -765,46 +768,42 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
         sectionTitle("IDENTITY MANAGEMENT")
     )
 
-    accountsCard.addView(
-        accentButton("+ ADD IDENTITY") {
-            showAddAccount()
+    fun compactActionRow(left: View, right: View) {
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
+        listOf(left, right).forEach { action ->
+            (action as? Button)?.apply {
+                minimumHeight = dp(34)
+                minHeight = dp(34)
+                textSize = 10f
+                setPadding(dp(3), 0, dp(3), 0)
+            }
+            actionRow.addView(action, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                setMargins(dp(2), dp(1), dp(2), dp(1))
+            })
+        }
+        accountsCard.addView(actionRow)
+    }
+
+    compactActionRow(
+        accentButton("+ ADD ID") { showAddAccount() },
+        secondaryButton("SAVE TXT") { saveAllAccountsToTxt() }
     )
-
-accountsCard.addView(
-    secondaryButton("SAVE ALL TO TXT") {
-        saveAllAccountsToTxt()
-    }
-)
-
-accountsCard.addView(
-    secondaryButton("LOAD ALL FROM FILE") {
-        loadAllAccountsFromTxt()
-    }
-)
+    compactActionRow(
+        secondaryButton("LOAD FILE") { loadAllAccountsFromTxt() },
+        accentButton("LOGIN ALL") { connectAll() }
+    )
 
     accountList = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
     }
-
     accountsCard.addView(accountList)
 
-    accountsCard.addView(
-        accentButton("LOGIN ALL + DIAGNOSIS") {
-            connectAll()
-        }
-    )
-
-    accountsCard.addView(
-        secondaryButton("DISCONNECT ALL") {
-            disconnectAll()
-        }
-    )
-
-    accountsCard.addView(
-        secondaryButton("DELETE ALL") {
-            deleteAllAccounts()
-        }
+    compactActionRow(
+        secondaryButton("DISCONNECT") { disconnectAll() },
+        secondaryButton("DELETE ALL") { deleteAllAccounts() }
     )
 
     diagnosticStatus = label(
@@ -1253,26 +1252,45 @@ setHintTextColor(0xFF000000.toInt())
 
         accounts.forEachIndexed { index, account ->
             val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                setBackgroundColor(Color.rgb(29, 25, 48))
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(7), dp(1), dp(7), dp(1))
+                minimumHeight = dp(23)
+                setBackgroundColor(if (index % 2 == 0) Color.rgb(13, 25, 46) else Color.rgb(18, 29, 51))
             }
-
             row.addView(
-                label("ID ${index + 1} - ${account.username}", 14, white, true)
+                label("${index + 1}. ${account.username}", 11, white, true).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, 0, dp(3), 0)
+                },
+                LinearLayout.LayoutParams(0, dp(23), 1f)
             )
-
             val status = label(
-                if (account.connected) "ONLINE" else "BELUM TERHUBUNG",
-                12,
-                if (account.connected) green else orange
-            )
-
+                if (account.connected) "鈼� ONLINE" else "鈼� OFFLINE",
+                9,
+                if (account.connected) green else orange,
+                true
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(2), 0, dp(2), 0)
+                maxLines = 1
+            }
             account.statusView = status
-            row.addView(status)
-
+            row.addView(status, LinearLayout.LayoutParams(dp(76), dp(23)))
+            val ping = label(
+                account.pingMs?.let { "${it} ms" } ?: "-- ms",
+                9,
+                if (account.connected) cyan else muted,
+                true
+            ).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setPadding(dp(2), 0, 0, 0)
+                maxLines = 1
+            }
+            account.pingView = ping
+            row.addView(ping, LinearLayout.LayoutParams(dp(52), dp(23)))
             accountList.addView(row)
-            accountList.addView(space(7))
         }
     }
 
@@ -1621,6 +1639,14 @@ if (raw.contains("has been started", ignoreCase = true)) {
                 )
 
                 pingLoop(account, ws)
+            }
+
+            "pong" -> {
+                if (account.lastPingSentAt > 0L) {
+                    account.pingMs = (android.os.SystemClock.elapsedRealtime() - account.lastPingSentAt).coerceAtLeast(0L)
+                    account.pingView?.text = "${account.pingMs} ms"
+                    account.pingView?.setTextColor(cyan)
+                }
             }
 
             "session.replaced" -> {
@@ -2275,6 +2301,7 @@ private fun kickAllSelectedTargets() {
                 return@postDelayed
             }
 
+            account.lastPingSentAt = android.os.SystemClock.elapsedRealtime()
             val success = ws.send(
                 JSONObject().put("type", "ping").toString()
             )
@@ -2304,8 +2331,15 @@ private fun kickAllSelectedTargets() {
     }
 
     private fun setStatus(account: Account, value: String, color: Int) {
-        account.statusView?.text = value
-        account.statusView?.setTextColor(color)
+        val online = account.connected && value.equals("ONLINE", true)
+        account.statusView?.text = if (online) "鈼� ONLINE" else "鈼� OFFLINE"
+        account.statusView?.setTextColor(if (online) green else orange)
+        if (!online) {
+            account.pingMs = null
+            account.lastPingSentAt = 0L
+            account.pingView?.text = "-- ms"
+            account.pingView?.setTextColor(muted)
+        }
     }
 
     private fun refreshCounts() {
@@ -2334,12 +2368,12 @@ private fun kickAllSelectedTargets() {
 private fun panel(): LinearLayout {
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(17), dp(15), dp(17), dp(15))
+        setPadding(dp(10), dp(8), dp(10), dp(8))
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(Color.rgb(8, 30, 72), panelColor, Color.rgb(8, 13, 27))
         ).apply {
-            cornerRadius = dp(18).toFloat()
+            cornerRadius = dp(13).toFloat()
             setStroke(dp(1), Color.rgb(0, 130, 255))
         }
         elevation = dp(4).toFloat()
@@ -2347,7 +2381,7 @@ private fun panel(): LinearLayout {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-        params.setMargins(0, dp(8), 0, dp(8))
+        params.setMargins(0, dp(3), 0, dp(3))
         layoutParams = params
     }
 }
@@ -2355,10 +2389,10 @@ private fun panel(): LinearLayout {
 private fun sectionTitle(value: String): TextView {
     return TextView(this).apply {
         text = value
-        textSize = 15f
+        textSize = 13f
         setTextColor(cyan)
         typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, 0, 0, dp(12))
+        setPadding(0, 0, 0, dp(5))
     }
 }
 
@@ -2372,7 +2406,7 @@ private fun accentButton(
         textSize = 13f
         setTextColor(Color.WHITE)
         typeface = Typeface.DEFAULT_BOLD
-        minHeight = dp(48)
+        minHeight = dp(38)
         elevation = dp(5).toFloat()
         background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
@@ -2394,7 +2428,7 @@ private fun secondaryButton(
         isAllCaps = false
         textSize = 13f
         setTextColor(white)
-        minHeight = dp(46)
+        minHeight = dp(36)
         elevation = dp(2).toFloat()
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
@@ -2409,7 +2443,7 @@ private fun secondaryButton(
 
     private fun basePage() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(18), dp(16), dp(18))
+        setPadding(dp(7), dp(5), dp(7), dp(5))
         setBackgroundColor(Color.TRANSPARENT)
     }
 
