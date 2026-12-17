@@ -561,12 +561,10 @@ private fun renderMain() {
     }
 
     val header = panel().apply {
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            Color.WHITE
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(0, 145, 255))
+        background = GradientDrawable().apply {
+    setColor(Color.WHITE)
+    cornerRadius = dp(14).toFloat()
+    setStroke(dp(1), Color.rgb(0, 145, 255))
         }
         elevation = dp(9).toFloat()
         setPadding(dp(8), dp(2), dp(8), dp(2))
