@@ -561,12 +561,14 @@ private fun renderMain() {
     }
 
     val header = panel().apply {
-        background = GradientDrawable().apply {
-    setColor(Color.WHITE)
-    cornerRadius = dp(14).toFloat()
-    setStroke(dp(1), Color.rgb(0, 145, 255))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.rgb(17, 58, 112), Color.rgb(5, 18, 40))
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(38, 155, 255))
         }
-        elevation = dp(9).toFloat()
+        elevation = dp(8).toFloat()
         setPadding(dp(8), dp(2), dp(8), dp(2))
     }
     val brandRow = LinearLayout(this).apply {
@@ -588,16 +590,16 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY  |  MIGBATTLE / FINAL REBORN", 14, Color.rgb(0, 115, 255), true).apply {
+    brandText.addView(label("INFINITY  鈥�  MIGBATTLE / FINAL REBORN", 14, cyan, true).apply {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
         isSingleLine = true
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
         letterSpacing = 0.01f
-        setShadowLayer(dp(4).toFloat(), 0f, 0f, Color.rgb(0, 125, 255))
+        setShadowLayer(dp(3).toFloat(), 0f, 0f, Color.rgb(0, 115, 255))
         setPadding(0, 0, 0, 0)
     })
-    brandText.addView(label("Created by Gojo", 10, Color.rgb(0, 100, 210)).apply {
+    brandText.addView(label("Created by Gojo", 10, white).apply {
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         alpha = 0.72f
         letterSpacing = 0.015f
@@ -699,7 +701,7 @@ fun addNavButton(
             dp(30),
             1f
         ).apply {
-            setMargins(dp(2), dp(2), dp(2), dp(2))
+            setMargins(dp(2), dp(1), dp(2), dp(1))
         }
     )
 }
@@ -775,13 +777,11 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     // MULTI ID
     // =================================
 
-    val accountsCard = panel().apply {
-        setPadding(dp(7), dp(5), dp(7), dp(5))
-    }
-    accountsCard.addView(sectionTitle("IDENTITY MANAGEMENT").apply {
-        textSize = 11f
-        setPadding(0, 0, 0, dp(3))
-    })
+    val accountsCard = panel()
+
+    accountsCard.addView(
+        sectionTitle("IDENTITY MANAGEMENT")
+    )
 
     fun compactActionRow(left: View, right: View) {
         val actionRow = LinearLayout(this).apply {
@@ -796,12 +796,10 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
                 setPadding(dp(3), 0, dp(3), 0)
             }
             actionRow.addView(action, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
-                setMargins(dp(4), dp(3), dp(4), dp(3))
+                setMargins(dp(2), dp(1), dp(2), dp(1))
             })
         }
-        accountsCard.addView(actionRow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(40)
-        ))
+        accountsCard.addView(actionRow)
     }
 
     compactActionRow(
@@ -815,16 +813,8 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
 
     accountList = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(2), dp(2), dp(2), dp(2))
     }
-    val accountScroll = ScrollView(this).apply {
-        isFillViewport = true
-        isVerticalScrollBarEnabled = true
-        addView(accountList)
-    }
-    accountsCard.addView(accountScroll, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-    ))
+    accountsCard.addView(accountList)
 
     compactActionRow(
         secondaryButton("DISCONNECT") { disconnectAll() },
@@ -833,23 +823,12 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
 
     diagnosticStatus = label(
         "DIAGNOSIS BELUM DIMULAI\nTotal akun: 0\nOnline: 0\nMenghubungkan: 0\nOffline: 0",
-        11,
+        13,
         white
-    ).apply {
-        setPadding(dp(7), dp(4), dp(7), dp(4))
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(8, 27, 54))
-            cornerRadius = dp(9).toFloat()
-            setStroke(dp(1), Color.rgb(0, 115, 210))
-        }
-    }
-    accountsCard.addView(diagnosticStatus, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, dp(75)
-    ))
+    )
+    accountsCard.addView(diagnosticStatus)
 
-    multiPage.addView(accountsCard, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-    ))
+    multiPage.addView(accountsCard)
 
     // =================================
     // INFINITY - COMPACT TIMER, ROOM CONTROLS, LARGE LISTS
