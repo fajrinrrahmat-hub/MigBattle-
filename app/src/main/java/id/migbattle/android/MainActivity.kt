@@ -529,35 +529,7 @@ private var participantRoom: String = ""
 private fun renderMain() {
     val root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = object : android.graphics.drawable.Drawable() {
-            private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            override fun draw(canvas: android.graphics.Canvas) {
-                val b = bounds
-                val save = canvas.save()
-                canvas.drawColor(bg)
-                fun glow(x: Float, y: Float, radius: Float, color: Int, strength: Int) {
-                    glowPaint.shader = android.graphics.RadialGradient(
-                        x, y, radius,
-                        intArrayOf(Color.argb(strength, Color.red(color), Color.green(color), Color.blue(color)),
-                            Color.argb(strength / 3, Color.red(color), Color.green(color), Color.blue(color)), Color.TRANSPARENT),
-                        floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(b, glowPaint)
-                    glowPaint.shader = null
-                }
-                val w = b.width().toFloat()
-                val h = b.height().toFloat()
-                glow(w * 0.18f, h * 0.12f, w * 0.92f, Color.rgb(0, 102, 255), 175)
-                glow(w * 0.84f, h * 0.28f, w * 0.78f, Color.rgb(0, 83, 255), 145)
-                glow(w * 0.50f, h * 0.62f, w * 0.88f, Color.rgb(0, 75, 220), 125)
-                glow(w * 0.16f, h * 0.88f, w * 0.72f, Color.rgb(0, 112, 255), 105)
-                canvas.restoreToCount(save)
-            }
-            override fun setAlpha(alpha: Int) { glowPaint.alpha = alpha }
-            override fun setColorFilter(filter: android.graphics.ColorFilter?) { glowPaint.colorFilter = filter }
-            @Deprecated("Deprecated in Java")
-            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
-        }
+        setBackgroundColor(Color.rgb(13, 19, 29))
     }
 
     val header = panel()
@@ -565,28 +537,16 @@ private fun renderMain() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val brandLogo = android.widget.ImageView(this).apply {
-        setImageResource(R.drawable.infinity_hand_logo)
-        contentDescription = "INFINITY hand infinity logo"
-        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-    }
-    brandRow.addView(
-        brandLogo,
-        LinearLayout.LayoutParams(dp(34), dp(34)).apply {
-            setMargins(0, 0, dp(8), 0)
-        }
-    )
     val brandText = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY", 19, cyan, true).apply {
-        typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
-        letterSpacing = 0.075f
-        setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
+    brandText.addView(label("INFINITY", 19, Color.rgb(226, 235, 247), true).apply {
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        letterSpacing = 0.035f
     })
-    brandText.addView(label("MIGBATTLE // FINAL REBORN", 11, cyan, true))
-    brandText.addView(label("Created By Gojo", 12, white))
+    brandText.addView(label("MIGBATTLE  /  FINAL REBORN", 10, Color.rgb(133, 165, 202), true))
+    brandText.addView(label("Created by Gojo", 10, Color.rgb(160, 174, 192)))
     brandRow.addView(
         brandText,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -661,14 +621,12 @@ fun addNavButton(
     action: () -> Unit
 ) {
     val button = accentButton(title, action).apply {
-        background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(0, 105, 210), Color.rgb(0, 73, 190), Color.rgb(0, 174, 255))
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(75, 190, 255))
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(31, 46, 65))
+            cornerRadius = dp(7).toFloat()
+            setStroke(dp(1), Color.rgb(65, 91, 119))
         }
-        setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 132, 255))
+        elevation = 0f
         textSize = 11f
         minWidth = 0
         minimumWidth = 0
@@ -742,21 +700,6 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
 
     commandPage.addView(commandCard)
 
-    val commandLogoBottom = android.widget.ImageView(this).apply {
-        setImageResource(R.drawable.infinity_hand_logo)
-        contentDescription = "INFINITY large command logo"
-        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        adjustViewBounds = true
-        setPadding(dp(8), dp(8), dp(8), dp(8))
-    }
-    commandPage.addView(
-        commandLogoBottom,
-        LinearLayout.LayoutParams(dp(230), dp(230)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(22)
-            bottomMargin = dp(18)
-        }
-    )
 
     // =================================
     // MULTI ID
@@ -2325,14 +2268,12 @@ private fun panel(): LinearLayout {
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(7), dp(4), dp(7), dp(4))
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(8, 30, 72), panelColor, Color.rgb(8, 13, 27))
-        ).apply {
-            cornerRadius = dp(13).toFloat()
-            setStroke(dp(1), Color.rgb(0, 130, 255))
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(24, 34, 48))
+            cornerRadius = dp(9).toFloat()
+            setStroke(dp(1), Color.rgb(49, 66, 86))
         }
-        elevation = dp(4).toFloat()
+        elevation = dp(1).toFloat()
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2346,7 +2287,7 @@ private fun sectionTitle(value: String): TextView {
     return TextView(this).apply {
         text = value
         textSize = 13f
-        setTextColor(cyan)
+        setTextColor(Color.rgb(151, 185, 220))
         typeface = Typeface.DEFAULT_BOLD
         setPadding(0, 0, 0, dp(2))
     }
@@ -2366,12 +2307,10 @@ private fun accentButton(
         minimumHeight = dp(30)
         setPadding(dp(4), 0, dp(4), 0)
         elevation = dp(5).toFloat()
-        background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(0, 190, 255), Color.rgb(0, 105, 220), Color.rgb(91, 53, 210))
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(83, 190, 255))
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(39, 105, 166))
+            cornerRadius = dp(7).toFloat()
+            setStroke(dp(1), Color.rgb(65, 130, 190))
         }
         setOnClickListener { action() }
     }
@@ -2390,12 +2329,10 @@ private fun secondaryButton(
         minimumHeight = dp(30)
         setPadding(dp(4), 0, dp(4), 0)
         elevation = dp(2).toFloat()
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(16, 31, 57), Color.rgb(8, 16, 32))
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(0, 119, 210))
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(37, 49, 65))
+            cornerRadius = dp(7).toFloat()
+            setStroke(dp(1), Color.rgb(69, 88, 111))
         }
         setOnClickListener { action() }
     }
@@ -2428,7 +2365,7 @@ private fun secondaryButton(
             typeface = Typeface.DEFAULT_BOLD
         }
 
-        setPadding(0, dp(8), 0, dp(8))
+        setPadding(0, dp(3), 0, dp(3))
     }
 
     private fun edit(hintValue: String, secret: Boolean) =
@@ -2441,9 +2378,9 @@ private fun secondaryButton(
             setHintTextColor(Color.rgb(112, 139, 174))
             setSingleLine(true)
             background = GradientDrawable().apply {
-                setColor(Color.rgb(12, 12, 32))
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), Color.rgb(112, 75, 220))
+                setColor(Color.rgb(15, 23, 34))
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), Color.rgb(66, 83, 104))
             }
 
             if (secret) {
