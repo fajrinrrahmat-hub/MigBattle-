@@ -759,136 +759,176 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     multiPage.addView(accountsCard)
 
     // =================================
-    // INFINITY
+    // INFINITY - ROOM / TARGET CONTROL
     // =================================
 
     val roomCard = panel()
-
-    roomCard.addView(
-        sectionTitle("INFINITY // ROOM CONTROL")
-    )
-
+    roomCard.addView(sectionTitle("INFINITY / ROOM CONTROL"))
     roomInput = edit("Enter room name", false)
-
     roomCard.addView(roomInput)
 
     val roomActions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
-
     roomActions.addView(
-        accentButton("ENTER ROOM") {
-            enterRoom()
-        },
-        LinearLayout.LayoutParams(0, dp(34), 1f)
+        accentButton("ENTER ROOM") { enterRoom() },
+        LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(0, 0, dp(4), 0) }
     )
-
     roomActions.addView(
-        secondaryButton("LEAVE ROOM") {
-            leaveRoom()
-        },
-        LinearLayout.LayoutParams(0, dp(48), 1f)
+        secondaryButton("LEAVE ROOM") { leaveRoom() },
+        LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(4), 0, 0, 0) }
     )
-
     roomCard.addView(roomActions)
-
     roomCard.addView(
-        secondaryButton("LOAD PARTICIPANTS") {
-            loadParticipants()
+        accentButton("GET TARGET") { loadParticipants() }.apply {
+            minimumHeight = dp(36)
         }
     )
-
     warPage.addView(roomCard)
 
-    // BATTLE TIMER
-
-    val timerCard = panel()
-
-    timerCard.addView(
-        sectionTitle("BATTLE TIMER")
-    )
-
-    timerStatus = label(
-        "01:00",
-        30,
-        cyan,
-        true,
-        Gravity.CENTER
-    )
-
-    timerCard.addView(timerStatus)
-    
-kickThresholdInput = edit("Sisa detik untuk kick otomatis (1-59)", false).apply {
-    setSingleLine(true)
-    inputType = android.text.InputType.TYPE_CLASS_NUMBER
-}
-
-timerCard.addView(
-    label("AUTO KICK TRIGGER  DETIK TERSISA", 12, cyan, true)
-)
-timerCard.addView(kickThresholdInput)
-    timerCard.addView(
-        accentButton("START 60 SECONDS") {
-            startBattleTimer()
-        }
-    )
-
-    timerCard.addView(
-        secondaryButton("RESET TIMER") {
-            resetBattleTimer()
-        }
-    )
-
-    warPage.addView(timerCard)
-
-    // TWO SIDE-BY-SIDE LIST BOXES: PARTICIPANTS & TARGETS
+    // Participant and target lists share the available screen height.
     val listsRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.TOP
+        weightSum = 10f
     }
 
-    val participantsCard = panel()
+    val participantsCard = panel().apply {
+        setPadding(dp(7), dp(6), dp(7), dp(6))
+    }
     participantsCard.addView(sectionTitle("PARTICIPANTS"))
-    participantCountLabel = label("0 USER", 11, muted, true)
+    participantCountLabel = label("0 USER", 10, muted, true)
     participantsCard.addView(participantCountLabel)
-    participantList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    participantList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
     val participantScroll = ScrollView(this).apply {
         isFillViewport = false
         isVerticalScrollBarEnabled = true
         addView(participantList)
     }
-    participantsCard.addView(participantScroll, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-    ))
-    listsRow.addView(participantsCard, LinearLayout.LayoutParams(
-        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-    ).apply { setMargins(0, 0, dp(4), 0) })
+    participantsCard.addView(
+        participantScroll,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(210)
+        )
+    )
+    listsRow.addView(
+        participantsCard,
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 5.8f)
+            .apply { setMargins(0, 0, dp(3), 0) }
+    )
 
-    val kickCard = panel()
+    val kickCard = panel().apply {
+        setPadding(dp(7), dp(6), dp(7), dp(6))
+    }
     kickCard.addView(sectionTitle("TARGETS"))
-    targetCountLabel = label("0 TARGET", 11, cyan, true)
+    targetCountLabel = label("0 TARGET", 10, cyan, true)
     kickCard.addView(targetCountLabel)
-    targetList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    targetList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
     val targetScroll = ScrollView(this).apply {
         isFillViewport = false
         isVerticalScrollBarEnabled = true
         addView(targetList)
     }
-    kickCard.addView(targetScroll, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-    ))
-    kickCard.addView(secondaryButton("CLEAR TARGETS") {
-        selectedKickTargets.clear()
-        renderKickTargets()
-        toast("Target dibersihkan.")
-    })
-    kickCard.addView(accentButton("EXECUTE KICK") {
-        kickAllSelectedTargets()
-    })
-    listsRow.addView(kickCard, LinearLayout.LayoutParams(
-        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-    ).apply { setMargins(dp(4), 0, 0, 0) })
-    warPage.addView(listsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    kickCard.addView(
+        targetScroll,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(210)
+        )
+    )
+    listsRow.addView(
+        kickCard,
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 4.2f)
+            .apply { setMargins(dp(3), 0, 0, 0) }
+    )
+
+    warPage.addView(
+        listsRow,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        )
+    )
+
+    // Timer and target actions stay together at the bottom of the Infinity page.
+    val bottomControls = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    val timerCard = panel().apply {
+        setPadding(dp(6), dp(5), dp(6), dp(5))
+    }
+    timerCard.addView(sectionTitle("BATTLE TIMER"))
+    timerStatus = label("01:00", 23, cyan, true, Gravity.CENTER)
+    timerCard.addView(timerStatus)
+
+    kickThresholdInput = edit("Trigger (1-59s)", false).apply {
+        setSingleLine(true)
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        textSize = 11f
+    }
+    timerCard.addView(kickThresholdInput)
+
+    val timerButtons = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+    timerButtons.addView(
+        accentButton("START") { startBattleTimer() },
+        LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(0, 0, dp(2), 0) }
+    )
+    timerButtons.addView(
+        secondaryButton("RESET") { resetBattleTimer() },
+        LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), 0, 0, 0) }
+    )
+    timerCard.addView(timerButtons)
+    bottomControls.addView(
+        timerCard,
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 5f)
+            .apply { setMargins(0, 0, dp(3), 0) }
+    )
+
+    val targetActions = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+    targetActions.addView(
+        accentButton("EXECUTE KICK") { kickAllSelectedTargets() },
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(42)
+        ).apply { setMargins(0, 0, 0, dp(4)) }
+    )
+    targetActions.addView(
+        secondaryButton("CLEAR ALL TARGET") {
+            selectedKickTargets.clear()
+            renderKickTargets()
+            toast("Semua target dibersihkan.")
+        },
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(42)
+        )
+    )
+    bottomControls.addView(
+        targetActions,
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 5f)
+            .apply { setMargins(dp(3), 0, 0, 0) }
+    )
+
+    warPage.addView(
+        bottomControls,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+    )
 
     // MIG33-STYLE LIVE CHAT ROOM
     val chatCard = panel()
@@ -1884,45 +1924,34 @@ private fun renderKickTargets() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(5), dp(8), dp(5))
-
+            setPadding(dp(6), dp(5), dp(6), dp(5))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(9, 20, 36))
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.rgb(35, 75, 105))
+                cornerRadius = dp(6).toFloat()
+                setStroke(dp(1), Color.rgb(49, 66, 86))
             }
         }
 
         row.addView(
-            label("${index + 1}. $username", 13, cyan, true),
+            label("${index + 1}. $username", 11, cyan, true),
             LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1f
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
             )
-        )
-
-        row.addView(
-            smallButton("HAPUS") {
-                removeKickTarget(username)
-            }
         )
 
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-
-        params.topMargin = dp(5)
+        params.topMargin = dp(4)
         targetList.addView(row, params)
     }
 
     if (::targetCountLabel.isInitialized) {
-        targetCountLabel.text =
-            "${selectedKickTargets.size} TARGET DIPILIH"
+        targetCountLabel.text = "${selectedKickTargets.size} TARGET"
     }
 }
-
 
 private fun clearParticipants(room: String) {
 
