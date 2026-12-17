@@ -563,13 +563,12 @@ private fun renderMain() {
     val header = panel().apply {
         background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.rgb(0, 145, 255), Color.rgb(0, 78, 190), Color.rgb(4, 22, 62))
+            Color.WHITE
         ).apply {
             cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(75, 205, 255))
+            setStroke(dp(1), Color.rgb(0, 145, 255))
         }
         elevation = dp(9).toFloat()
-        setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.rgb(0, 135, 255))
         setPadding(dp(8), dp(2), dp(8), dp(2))
     }
     val brandRow = LinearLayout(this).apply {
@@ -591,7 +590,7 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY  |  MIGBATTLE / FINAL REBORN", 14, Color.rgb(255, 239, 190), true).apply {
+    brandText.addView(label("INFINITY  |  MIGBATTLE / FINAL REBORN", 14, Color.rgb(0, 115, 255), true).apply {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
         isSingleLine = true
         maxLines = 1
@@ -600,7 +599,7 @@ private fun renderMain() {
         setShadowLayer(dp(4).toFloat(), 0f, 0f, Color.rgb(0, 125, 255))
         setPadding(0, 0, 0, 0)
     })
-    brandText.addView(label("Created by Gojo", 10, white).apply {
+    brandText.addView(label("Created by Gojo", 10, Color.rgb(0, 100, 210)).apply {
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         alpha = 0.72f
         letterSpacing = 0.015f
