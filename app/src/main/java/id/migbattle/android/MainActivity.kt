@@ -545,7 +545,7 @@ private fun renderMain() {
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     )
     val closeButton = TextView(this).apply {
-        text = "脳"
+        text = "鑴�"
         textSize = 26f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
@@ -1775,11 +1775,68 @@ else -> {
 
     private fun testEnterRoom() {
         val room = roomInput.text.toString().trim()
-        if (room.isBlank()) { toast("Masukkan nama room untuk pengujian."); return }
-        val account = accounts.firstOrNull { it.connected && it.socket != null && it.canJoin && room !in it.joinedRooms && it.pendingJoinRoom == null }
-        if (account == null) { toast("Tidak ada akun online yang siap menguji ENTER ROOM."); log("TEST ENTER: tidak ada akun yang memenuhi syarat."); return }
-        log("TEST ENTER: menguji room " + room + " memakai akun " + account.username)
-        if (requestJoin(account, room)) toast("Permintaan test ENTER dikirim.") else log("TEST ENTER: permintaan tidak terkirim.")
+        if (room.isBlank()) {
+            toast("Masukkan nama room untuk pengujian.")
+            return
+        }
+
+        // LOGIN OK pada label akun hanya membuktikan autentikasi REST MigPy.
+        // Pengujian room membutuhkan sesi gateway aktif dan izin rooms.join.
+        val account = accounts.firstOrNull {
+            it.connected &&
+                it.socket != null &&
+                it.canJoin &&
+                room !in it.joinedRooms &&
+                it.pendingJoinRoom == null
+        }
+
+        if (account == null) {
+            val apiLoggedIn = accounts.count { it.apiAuthenticated }
+            val gatewayOnline = accounts.count { it.connected && it.socket != null }
+            val joinAllowed = accounts.count {
+                it.connected && it.socket != null && it.canJoin
+            }
+            val alreadyInRoom = accounts.count { room in it.joinedRooms }
+            val waitingJoin = accounts.count { it.pendingJoinRoom != null }
+
+            log(
+                "TEST ENTER DIAGNOSTIK: LOGIN API OK=$apiLoggedIn, " +
+                    "gateway aktif=$gatewayOnline, izin rooms.join=$joinAllowed, " +
+                    "sudah di room=$alreadyInRoom, menunggu JOIN=$waitingJoin."
+            )
+
+            when {
+                apiLoggedIn > 0 && gatewayOnline == 0 -> {
+                    log(
+                        "PENYEBAB: LOGIN OK adalah login REST MigPy. " +
+                            "Koneksi gateway room belum tersedia; openSocket() " +
+                            "di source saat ini belum membuka sesi gateway."
+                    )
+                    toast("Login API OK, tetapi gateway room belum tersambung.")
+                }
+                gatewayOnline > 0 && joinAllowed == 0 -> {
+                    log("PENYEBAB: gateway online, tetapi izin rooms.join belum diterima.")
+                    toast("Akun online belum memiliki izin rooms.join.")
+                }
+                alreadyInRoom == accounts.size && accounts.isNotEmpty() -> {
+                    toast("Semua akun sudah berada di room ini.")
+                }
+                waitingJoin > 0 -> {
+                    toast("Masih ada permintaan ENTER yang menunggu respons.")
+                }
+                else -> {
+                    toast("Belum ada sesi gateway dengan izin ENTER ROOM.")
+                }
+            }
+            return
+        }
+
+        log("TEST ENTER: menguji room $room memakai akun ${account.username}.")
+        if (requestJoin(account, room)) {
+            toast("Permintaan test ENTER dikirim.")
+        } else {
+            log("TEST ENTER: permintaan tidak terkirim.")
+        }
     }
 
     private fun testLeaveRoom() {
