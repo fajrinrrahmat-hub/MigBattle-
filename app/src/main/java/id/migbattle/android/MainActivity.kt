@@ -546,7 +546,7 @@ private fun renderMain() {
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     )
     val closeButton = TextView(this).apply {
-        text = "脳"
+        text = "鑴�"
         textSize = 26f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
@@ -886,10 +886,7 @@ timerCard.addView(kickThresholdInput)
         isFillViewport = false
         isVerticalScrollBarEnabled = true
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        addView(activityLog, ScrollView.LayoutParams(
-            ScrollView.LayoutParams.MATCH_PARENT,
-            ScrollView.LayoutParams.WRAP_CONTENT
-        ))
+        addView(activityLog)
     }
     logCard.addView(activityLogScroll, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
