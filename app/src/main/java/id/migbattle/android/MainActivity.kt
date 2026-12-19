@@ -539,11 +539,39 @@ private fun renderMain() {
         gravity = Gravity.CENTER_VERTICAL
     }
     brandText.addView(label("INFINITY MIGPY", 20, white, true))
-    brandText.addView(label("Room and account manager", 12, gray))
+    brandText.addView(label("MigBattle Beta", 12, gray))
     brandRow.addView(
         brandText,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     )
+    val closeButton = TextView(this).apply {
+        text = "脳"
+        textSize = 26f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        setPadding(dp(12), 0, dp(12), 0)
+        contentDescription = "Close application"
+        setOnClickListener {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Tutup MigBattle Beta?")
+                .setMessage("Aplikasi akan ditutup. Koneksi akun aktif akan diputus.")
+                .setNegativeButton("BATAL", null)
+                .setPositiveButton("TUTUP") { _, _ ->
+                    accounts.forEach { account ->
+                        account.manualClose = true
+                        stopAccountPing(account)
+                        account.socket?.close(1000, "app closed")
+                        account.socket = null
+                        account.connected = false
+                        account.apiAuthenticated = false
+                    }
+                    finish()
+                }
+                .show()
+        }
+    }
+    brandRow.addView(closeButton, LinearLayout.LayoutParams(dp(42), dp(42)))
     header.addView(brandRow)
     root.addView(header)
 
@@ -554,7 +582,7 @@ private fun renderMain() {
 
     val accountStat = panel()
     accountCount = label("0 / 10", 15, cyan, true)
-    accountStat.addView(label("IDENTITIES", 10, muted, true))
+    accountStat.addView(label("TROOPS", 10, muted, true))
     accountStat.addView(accountCount)
 
     val onlineStat = panel()
@@ -641,7 +669,7 @@ private fun renderMain() {
     val accountsCard = panel()
 
     accountsCard.addView(
-        sectionTitle("IDENTITY MANAGEMENT")
+        sectionTitle("TROOPS")
     )
 
     fun compactActionRow(left: View, right: View) {
@@ -698,7 +726,7 @@ private fun renderMain() {
     val roomCard = panel()
 
     roomCard.addView(
-        sectionTitle("INFINITY MIGPY // ROOM CONTROL")
+        sectionTitle("MIGBATTLE BETA")
     )
 
     roomInput = edit("Enter room name", false)
@@ -724,6 +752,11 @@ private fun renderMain() {
     )
 
     roomCard.addView(roomActions)
+
+    val roomTestActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    roomTestActions.addView(secondaryButton("TEST ENTER") { testEnterRoom() }, LinearLayout.LayoutParams(0, dp(34), 1f))
+    roomTestActions.addView(secondaryButton("TEST LEAVE") { testLeaveRoom() }, LinearLayout.LayoutParams(0, dp(34), 1f))
+    roomCard.addView(roomTestActions)
 
     roomCard.addView(
         secondaryButton("GET TARGET") {
@@ -912,7 +945,7 @@ setHintTextColor(0xFF000000.toInt())
     form.addView(passwordInput)
 
     AlertDialog.Builder(this)
-        .setTitle("MULTI IDENTITY")
+        .setTitle("TROOPS")
         .setView(ScrollView(this).apply {
             addView(form)
         })
@@ -1011,7 +1044,7 @@ setHintTextColor(0xFF000000.toInt())
                 },
                 LinearLayout.LayoutParams(0, dp(23), 1f)
             )
-            val credit = label("CR: ${account.creditText}", 9, orange, true).apply {
+            val credit = label("MP: ${account.creditText}", 9, orange, true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -1738,6 +1771,28 @@ else -> {
         }
 
         log("Total permintaan JOIN terkirim: $sent")
+    }
+
+    private fun testEnterRoom() {
+        val room = roomInput.text.toString().trim()
+        if (room.isBlank()) { toast("Masukkan nama room untuk pengujian."); return }
+        val account = accounts.firstOrNull { it.connected && it.socket != null && it.canJoin && room !in it.joinedRooms && it.pendingJoinRoom == null }
+        if (account == null) { toast("Tidak ada akun online yang siap menguji ENTER ROOM."); log("TEST ENTER: tidak ada akun yang memenuhi syarat."); return }
+        log("TEST ENTER: menguji room " + room + " memakai akun " + account.username)
+        if (requestJoin(account, room)) toast("Permintaan test ENTER dikirim.") else log("TEST ENTER: permintaan tidak terkirim.")
+    }
+
+    private fun testLeaveRoom() {
+        val room = roomInput.text.toString().trim()
+        if (room.isBlank()) { toast("Masukkan nama room untuk pengujian."); return }
+        val account = accounts.firstOrNull { it.connected && it.socket != null && it.canLeave && room in it.joinedRooms && it.pendingLeaveRoom == null }
+        if (account == null) { toast("Tidak ada akun di room yang siap menguji LEAVE ROOM."); log("TEST LEAVE: tidak ada akun yang memenuhi syarat."); return }
+        val request = JSONObject().put("type", "room.leave").put("room", room)
+        if (account.socket?.send(request.toString()) == true) {
+            account.pendingLeaveRoom = room
+            log("TEST LEAVE: permintaan leave " + room + " dikirim memakai akun " + account.username)
+            toast("Permintaan test LEAVE dikirim.")
+        } else { log("TEST LEAVE: gagal mengirim permintaan."); toast("Test LEAVE gagal dikirim.") }
     }
 
     private fun leaveRoom() {
