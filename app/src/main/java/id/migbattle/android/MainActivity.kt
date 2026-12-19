@@ -33,6 +33,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 
 class MainActivity : AppCompatActivity() {
+    // MIGPY UI PREVIEW: the official MigPy login/API endpoint has not been verified.
+    // This placeholder intentionally prevents credentials from being sent to the legacy MIG33 API.
     
 private fun startBattleTimer(requireThreshold: Boolean = true) {
     if (battleTimerRunnable != null) {
@@ -174,7 +176,7 @@ private fun resetBattleTimer() {
         type = "text/plain"
         putExtra(
             Intent.EXTRA_TITLE,
-            "MigBattle_Accounts.txt"
+            "Infinity_MigPy_Accounts.txt"
         )
     }
 
@@ -239,27 +241,6 @@ private val selectedKickTargets =
 private lateinit var participantCountLabel: TextView
 
 private val roomParticipants = linkedMapOf<String, String>()
-    private var liveChatSocket: WebSocket? = null
-    private var liveChatConnected = false
-    private var liveChatCanSend = false
-    private var liveChatUsername = ""
-    private lateinit var liveChatStatus: TextView
-    private lateinit var liveChatMessages: LinearLayout
-    private lateinit var liveChatScroll: ScrollView
-    private lateinit var liveChatUser: EditText
-    private lateinit var liveChatPass: EditText
-    private lateinit var liveChatRoom: EditText
-    private lateinit var liveChatInput: EditText
-    private lateinit var liveChatContacts: LinearLayout
-    private lateinit var liveChatCredit: TextView
-    private var liveChatCanLeave = false
-    private var liveChatCanTransfer = false
-    private var liveChatCurrentRoom = ""
-    private var liveChatActiveRoom = ""
-    private val liveChatJoinedRooms = linkedSetOf<String>()
-    private val liveChatRoomHistory = linkedMapOf<String, MutableList<String>>()
-    private lateinit var liveChatRoomTabs: LinearLayout
-    private var liveChatCreditValue = ""
 private var participantRoom: String = ""
 
     private val bg = Color.rgb(4, 6, 14)
@@ -512,7 +493,6 @@ private var participantRoom: String = ""
             toast("Gagal menyimpan akun terenkripsi.")
         }
 
-        disconnectLiveChat()
         accounts.forEach {
             it.manualClose = true
             it.socket?.close(1000, "app locked")
@@ -529,7 +509,35 @@ private var participantRoom: String = ""
 private fun renderMain() {
     val root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(Color.rgb(13, 19, 29))
+        background = object : android.graphics.drawable.Drawable() {
+            private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds
+                val save = canvas.save()
+                canvas.drawColor(bg)
+                fun glow(x: Float, y: Float, radius: Float, color: Int, strength: Int) {
+                    glowPaint.shader = android.graphics.RadialGradient(
+                        x, y, radius,
+                        intArrayOf(Color.argb(strength, Color.red(color), Color.green(color), Color.blue(color)),
+                            Color.argb(strength / 3, Color.red(color), Color.green(color), Color.blue(color)), Color.TRANSPARENT),
+                        floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(b, glowPaint)
+                    glowPaint.shader = null
+                }
+                val w = b.width().toFloat()
+                val h = b.height().toFloat()
+                glow(w * 0.18f, h * 0.12f, w * 0.92f, Color.rgb(0, 102, 255), 175)
+                glow(w * 0.84f, h * 0.28f, w * 0.78f, Color.rgb(0, 83, 255), 145)
+                glow(w * 0.50f, h * 0.62f, w * 0.88f, Color.rgb(0, 75, 220), 125)
+                glow(w * 0.16f, h * 0.88f, w * 0.72f, Color.rgb(0, 112, 255), 105)
+                canvas.restoreToCount(save)
+            }
+            override fun setAlpha(alpha: Int) { glowPaint.alpha = alpha }
+            override fun setColorFilter(filter: android.graphics.ColorFilter?) { glowPaint.colorFilter = filter }
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+        }
     }
 
     val header = panel()
@@ -541,12 +549,13 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY", 19, Color.rgb(226, 235, 247), true).apply {
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        letterSpacing = 0.035f
+    brandText.addView(label("INFINITY", 19, cyan, true).apply {
+        typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
+        letterSpacing = 0.075f
+        setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
     })
-    brandText.addView(label("MIGBATTLE  /  FINAL REBORN", 10, Color.rgb(133, 165, 202), true))
-    brandText.addView(label("Created by Gojo", 10, Color.rgb(160, 174, 192)))
+    brandText.addView(label("MIGPY // INFINITY EDITION", 11, cyan, true))
+    brandText.addView(label("Created By Gojo", 12, white))
     brandRow.addView(
         brandText,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -598,14 +607,12 @@ val commandPage = basePage()
 val multiPage = basePage()
 val warPage = basePage()
 val systemPage = basePage()
-val liveChatPage = basePage()
 
 val pages = listOf(
     commandPage,
     multiPage,
     warPage,
     systemPage,
-    liveChatPage
 )
 
 fun selectTab(selected: LinearLayout) {
@@ -621,12 +628,14 @@ fun addNavButton(
     action: () -> Unit
 ) {
     val button = accentButton(title, action).apply {
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(31, 46, 65))
-            cornerRadius = dp(7).toFloat()
-            setStroke(dp(1), Color.rgb(65, 91, 119))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.rgb(0, 105, 210), Color.rgb(0, 73, 190), Color.rgb(0, 174, 255))
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(75, 190, 255))
         }
-        elevation = 0f
+        setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 132, 255))
         textSize = 11f
         minWidth = 0
         minimumWidth = 0
@@ -664,7 +673,6 @@ addNavButton("INFINITY") {
 addNavButton("SYSTEM") {
     selectTab(systemPage)
 }
-addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     // =================================
     // COMMAND CENTER
     // =================================
@@ -686,7 +694,7 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
 
     commandCard.addView(
         label(
-            "Cyber Battle Management System",
+            "MigPy Companion Interface // API pending",
             13,
             gray
         )
@@ -699,7 +707,6 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     )
 
     commandPage.addView(commandCard)
-
 
     // =================================
     // MULTI ID
@@ -759,259 +766,136 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     multiPage.addView(accountsCard)
 
     // =================================
-    // INFINITY - ROOM / TARGET CONTROL
+    // INFINITY
     // =================================
 
     val roomCard = panel()
-    roomCard.addView(sectionTitle("INFINITY / ROOM CONTROL"))
+
+    roomCard.addView(
+        sectionTitle("INFINITY MIGPY // ROOM CONTROL")
+    )
+
     roomInput = edit("Enter room name", false)
+
     roomCard.addView(roomInput)
 
     val roomActions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
     }
+
     roomActions.addView(
-        accentButton("ENTER ROOM") { enterRoom() },
-        LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(0, 0, dp(4), 0) }
+        accentButton("ENTER ROOM") {
+            enterRoom()
+        },
+        LinearLayout.LayoutParams(0, dp(34), 1f)
     )
+
     roomActions.addView(
-        secondaryButton("LEAVE ROOM") { leaveRoom() },
-        LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(4), 0, 0, 0) }
+        secondaryButton("LEAVE ROOM") {
+            leaveRoom()
+        },
+        LinearLayout.LayoutParams(0, dp(48), 1f)
     )
+
     roomCard.addView(roomActions)
+
     roomCard.addView(
-        accentButton("GET TARGET") { loadParticipants() }.apply {
-            minimumHeight = dp(36)
+        secondaryButton("GET TARGET") {
+            loadParticipants()
         }
     )
+
     warPage.addView(roomCard)
 
-    // Participant and target lists share the available screen height.
+    // BATTLE TIMER
+
+    val timerCard = panel()
+
+    timerCard.addView(
+        sectionTitle("BATTLE TIMER")
+    )
+
+    timerStatus = label(
+        "01:00",
+        30,
+        cyan,
+        true,
+        Gravity.CENTER
+    )
+
+    timerCard.addView(timerStatus)
+    
+kickThresholdInput = edit("Sisa detik untuk kick otomatis (1-59)", false).apply {
+    setSingleLine(true)
+    inputType = android.text.InputType.TYPE_CLASS_NUMBER
+}
+
+timerCard.addView(
+    label("AUTO KICK TRIGGER  DETIK TERSISA", 12, cyan, true)
+)
+timerCard.addView(kickThresholdInput)
+    timerCard.addView(
+        accentButton("START 60 SECONDS") {
+            startBattleTimer()
+        }
+    )
+
+    timerCard.addView(
+        secondaryButton("RESET TIMER") {
+            resetBattleTimer()
+        }
+    )
+
+    warPage.addView(timerCard)
+
+    // TWO SIDE-BY-SIDE LIST BOXES: PARTICIPANTS & TARGETS
     val listsRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.TOP
-        weightSum = 10f
     }
 
-    val participantsCard = panel().apply {
-        setPadding(dp(7), dp(6), dp(7), dp(6))
-    }
+    val participantsCard = panel()
     participantsCard.addView(sectionTitle("PARTICIPANTS"))
-    participantCountLabel = label("0 USER", 10, muted, true)
+    participantCountLabel = label("0 USER", 11, muted, true)
     participantsCard.addView(participantCountLabel)
-    participantList = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-    }
+    participantList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     val participantScroll = ScrollView(this).apply {
         isFillViewport = false
         isVerticalScrollBarEnabled = true
         addView(participantList)
     }
-    participantsCard.addView(
-        participantScroll,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(210)
-        )
-    )
-    listsRow.addView(
-        participantsCard,
-        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 5.8f)
-            .apply { setMargins(0, 0, dp(3), 0) }
-    )
+    participantsCard.addView(participantScroll, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+    ))
+    listsRow.addView(participantsCard, LinearLayout.LayoutParams(
+        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+    ).apply { setMargins(0, 0, dp(4), 0) })
 
-    val kickCard = panel().apply {
-        setPadding(dp(7), dp(6), dp(7), dp(6))
-    }
+    val kickCard = panel()
     kickCard.addView(sectionTitle("TARGETS"))
-    targetCountLabel = label("0 TARGET", 10, cyan, true)
+    targetCountLabel = label("0 TARGET", 11, cyan, true)
     kickCard.addView(targetCountLabel)
-    targetList = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-    }
+    targetList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     val targetScroll = ScrollView(this).apply {
         isFillViewport = false
         isVerticalScrollBarEnabled = true
         addView(targetList)
     }
-    kickCard.addView(
-        targetScroll,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(210)
-        )
-    )
-    listsRow.addView(
-        kickCard,
-        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 4.2f)
-            .apply { setMargins(dp(3), 0, 0, 0) }
-    )
-
-    warPage.addView(
-        listsRow,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        )
-    )
-
-    // Timer and target actions stay together at the bottom of the Infinity page.
-    val bottomControls = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-
-    val timerCard = panel().apply {
-        setPadding(dp(6), dp(5), dp(6), dp(5))
-    }
-    timerCard.addView(sectionTitle("BATTLE TIMER"))
-    timerStatus = label("01:00", 23, cyan, true, Gravity.CENTER)
-    timerCard.addView(timerStatus)
-
-    kickThresholdInput = edit("Trigger (1-59s)", false).apply {
-        setSingleLine(true)
-        inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        textSize = 11f
-    }
-    timerCard.addView(kickThresholdInput)
-
-    val timerButtons = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-    }
-    timerButtons.addView(
-        accentButton("START") { startBattleTimer() },
-        LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(0, 0, dp(2), 0) }
-    )
-    timerButtons.addView(
-        secondaryButton("RESET") { resetBattleTimer() },
-        LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), 0, 0, 0) }
-    )
-    timerCard.addView(timerButtons)
-    bottomControls.addView(
-        timerCard,
-        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 5f)
-            .apply { setMargins(0, 0, dp(3), 0) }
-    )
-
-    val targetActions = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-    }
-    targetActions.addView(
-        accentButton("EXECUTE KICK") { kickAllSelectedTargets() },
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(42)
-        ).apply { setMargins(0, 0, 0, dp(4)) }
-    )
-    targetActions.addView(
-        secondaryButton("CLEAR ALL TARGET") {
-            selectedKickTargets.clear()
-            renderKickTargets()
-            toast("Semua target dibersihkan.")
-        },
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(42)
-        )
-    )
-    bottomControls.addView(
-        targetActions,
-        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 5f)
-            .apply { setMargins(dp(3), 0, 0, 0) }
-    )
-
-    warPage.addView(
-        bottomControls,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-    )
-
-    // MIG33-STYLE LIVE CHAT ROOM
-    val chatCard = panel()
-    chatCard.addView(sectionTitle("INFINITY // LIVE CHAT ROOM"))
-
-    val roomHeader = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(12, 35, 52))
-            cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), Color.rgb(37, 112, 139))
-        }
-    }
-    roomHeader.addView(label("ROOM CHAT", 17, cyan, true))
-    roomHeader.addView(label("Masuk ke room untuk mulai melihat percakapan", 11, gray))
-    liveChatStatus = label("OFFLINE | BELUM LOGIN", 12, orange, true)
-    roomHeader.addView(liveChatStatus)
-    chatCard.addView(roomHeader)
-
-    val loginTitle = label("AKUN LIVE CHAT", 12, cyan, true)
-    chatCard.addView(loginTitle)
-    chatCard.addView(label("Terpisah dari 10 akun Multi ID.", 11, gray))
-    liveChatUser = edit("Username Live Chat", false)
-    liveChatPass = edit("Password Live Chat", true)
-    chatCard.addView(liveChatUser)
-    chatCard.addView(liveChatPass)
-    val loginActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    loginActions.addView(accentButton("LOGIN") { connectLiveChat() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-    loginActions.addView(secondaryButton("LOGOUT") { disconnectLiveChat() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-    chatCard.addView(loginActions)
-
-    // Room input, tombol JOIN, dan tab room aktif berada dalam satu bagian.
-    chatCard.addView(label("ROOM / ROOM AKTIF", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
-    val liveChatRoomActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    liveChatRoom = edit("Masukkan nama room", false)
-    liveChatRoomActions.addView(liveChatRoom, LinearLayout.LayoutParams(0, dp(34), 1f))
-    liveChatRoomActions.addView(
-        accentButton("JOIN ROOM") { joinLiveChatRoom() },
-        LinearLayout.LayoutParams(dp(116), dp(52))
-    )
-    chatCard.addView(liveChatRoomActions)
-
-    liveChatRoomTabs = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        setPadding(0, 0, 0, 0)
-    }
-    chatCard.addView(liveChatRoomTabs)
-    val liveChatWalletActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    liveChatWalletActions.addView(secondaryButton("LEAVE ROOM") { leaveLiveChatRoom() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-    liveChatWalletActions.addView(accentButton("TRANSFER CR") { showLiveChatTransferDialog() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-    chatCard.addView(liveChatWalletActions)
-    liveChatCredit = label("CREDIT (CR): belum tersedia", 12, orange, true)
-    chatCard.addView(liveChatCredit)
-    chatCard.addView(label("KONTAK / USER ROOM", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
-    liveChatContacts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    chatCard.addView(liveChatContacts)
-    renderLiveChatContacts()
-
-    chatCard.addView(label("PERCAKAPAN ROOM", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
-    liveChatScroll = ScrollView(this).apply {
-        setBackgroundColor(Color.rgb(5, 14, 25))
-        isFillViewport = true
-        isVerticalScrollBarEnabled = true
-        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(420)).apply {
-            setMargins(0, dp(4), 0, dp(8))
-        }
-    }
-    liveChatMessages = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(10), dp(10), dp(10), dp(10))
-    }
-    liveChatScroll.addView(liveChatMessages)
-    chatCard.addView(liveChatScroll)
-    chatCard.addView(label("KIRIM PESAN", 9, cyan, true).apply { setPadding(0, 0, 0, 0) })
-    val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    liveChatInput = edit("Tulis pesan di sini...", false).apply { maxLines = 3 }
-    composer.addView(liveChatInput, LinearLayout.LayoutParams(0, dp(54), 1f))
-    // Tombol emoji dihapus sementara sesuai permintaan.
-    composer.addView(accentButton("SEND") { sendLiveChatMessage() }, LinearLayout.LayoutParams(dp(88), dp(52)))
-    chatCard.addView(composer)
-    liveChatPage.addView(chatCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
+    kickCard.addView(targetScroll, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+    ))
+    kickCard.addView(secondaryButton("CLEAR TARGETS") {
+        selectedKickTargets.clear()
+        renderKickTargets()
+        toast("Target dibersihkan.")
+    })
+    kickCard.addView(accentButton("EXECUTE KICK") {
+        kickAllSelectedTargets()
+    })
+    listsRow.addView(kickCard, LinearLayout.LayoutParams(
+        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+    ).apply { setMargins(dp(4), 0, 0, 0) })
+    warPage.addView(listsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
     // =================================
     // SYSTEM
@@ -1024,7 +908,7 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     )
 
     activityLog = label(
-        "INFINITY SYSTEM READY.",
+        "INFINITY MIGPY UI READY // SERVER API PENDING.",
         12,
         gray
     )
@@ -1059,7 +943,6 @@ addNavButton("LIVE CHAT") { selectTab(liveChatPage) }
     root.addView(multiPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
     root.addView(warPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
     root.addView(systemPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-    root.addView(liveChatPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
     selectTab(commandPage)
 
@@ -1436,7 +1319,7 @@ setHintTextColor(0xFF000000.toInt())
         setStatus(account, "MENGHUBUNGKAN...", orange)
 
         val request = Request.Builder()
-            .url("wss://developer.mig33.id/developer/ws")
+            .url("wss://migpy-api-not-configured.invalid/ws")
             .build()
 
         val newSocket = client.newWebSocket(
@@ -1924,34 +1807,45 @@ private fun renderKickTargets() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(5), dp(6), dp(5))
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+
             background = GradientDrawable().apply {
                 setColor(Color.rgb(9, 20, 36))
-                cornerRadius = dp(6).toFloat()
-                setStroke(dp(1), Color.rgb(49, 66, 86))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.rgb(35, 75, 105))
             }
         }
 
         row.addView(
-            label("${index + 1}. $username", 11, cyan, true),
+            label("${index + 1}. $username", 13, cyan, true),
             LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
             )
+        )
+
+        row.addView(
+            smallButton("HAPUS") {
+                removeKickTarget(username)
+            }
         )
 
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-        params.topMargin = dp(4)
+
+        params.topMargin = dp(5)
         targetList.addView(row, params)
     }
 
     if (::targetCountLabel.isInitialized) {
-        targetCountLabel.text = "${selectedKickTargets.size} TARGET"
+        targetCountLabel.text =
+            "${selectedKickTargets.size} TARGET DIPILIH"
     }
 }
+
 
 private fun clearParticipants(room: String) {
 
@@ -2297,12 +2191,14 @@ private fun panel(): LinearLayout {
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(7), dp(4), dp(7), dp(4))
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(24, 34, 48))
-            cornerRadius = dp(9).toFloat()
-            setStroke(dp(1), Color.rgb(49, 66, 86))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(8, 30, 72), panelColor, Color.rgb(8, 13, 27))
+        ).apply {
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(1), Color.rgb(0, 130, 255))
         }
-        elevation = dp(1).toFloat()
+        elevation = dp(4).toFloat()
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2316,7 +2212,7 @@ private fun sectionTitle(value: String): TextView {
     return TextView(this).apply {
         text = value
         textSize = 13f
-        setTextColor(Color.rgb(151, 185, 220))
+        setTextColor(cyan)
         typeface = Typeface.DEFAULT_BOLD
         setPadding(0, 0, 0, dp(2))
     }
@@ -2336,10 +2232,12 @@ private fun accentButton(
         minimumHeight = dp(30)
         setPadding(dp(4), 0, dp(4), 0)
         elevation = dp(5).toFloat()
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(39, 105, 166))
-            cornerRadius = dp(7).toFloat()
-            setStroke(dp(1), Color.rgb(65, 130, 190))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.rgb(0, 190, 255), Color.rgb(0, 105, 220), Color.rgb(91, 53, 210))
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(83, 190, 255))
         }
         setOnClickListener { action() }
     }
@@ -2358,10 +2256,12 @@ private fun secondaryButton(
         minimumHeight = dp(30)
         setPadding(dp(4), 0, dp(4), 0)
         elevation = dp(2).toFloat()
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(37, 49, 65))
-            cornerRadius = dp(7).toFloat()
-            setStroke(dp(1), Color.rgb(69, 88, 111))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(16, 31, 57), Color.rgb(8, 16, 32))
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(0, 119, 210))
         }
         setOnClickListener { action() }
     }
@@ -2394,7 +2294,7 @@ private fun secondaryButton(
             typeface = Typeface.DEFAULT_BOLD
         }
 
-        setPadding(0, dp(3), 0, dp(3))
+        setPadding(0, dp(8), 0, dp(8))
     }
 
     private fun edit(hintValue: String, secret: Boolean) =
@@ -2407,9 +2307,9 @@ private fun secondaryButton(
             setHintTextColor(Color.rgb(112, 139, 174))
             setSingleLine(true)
             background = GradientDrawable().apply {
-                setColor(Color.rgb(15, 23, 34))
-                cornerRadius = dp(7).toFloat()
-                setStroke(dp(1), Color.rgb(66, 83, 104))
+                setColor(Color.rgb(12, 12, 32))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(112, 75, 220))
             }
 
             if (secret) {
@@ -2541,303 +2441,6 @@ override fun onActivityResult(
         }
     }
 }
-
-    private fun chatLog(s: String, room: String = liveChatActiveRoom) {
-        if (!::liveChatMessages.isInitialized) return
-        if (s.startsWith("[SERVER]") || s.trimStart().startsWith("{")) return
-        runOnUiThread {
-            val key = room.trim().ifBlank { "__system" }.lowercase()
-            val history = liveChatRoomHistory.getOrPut(key) { mutableListOf() }
-            history.add(s)
-            while (history.size > 500) history.removeAt(0)
-            if (key == liveChatActiveRoom.lowercase() || (key == "__system" && liveChatActiveRoom.isBlank())) appendLiveChatLine(s)
-        }
-    }
-
-    private fun appendLiveChatLine(s: String) {
-        val isMine = s.startsWith("[ME]")
-        val isSystem = s.startsWith("[SYSTEM]") || s.startsWith("[ERROR]")
-        val display = when {
-            isMine -> s.removePrefix("[ME]").trim()
-            isSystem -> s.removePrefix("[SYSTEM]").removePrefix("[ERROR]").trim()
-            else -> s
-        }
-        val bubble = TextView(this).apply {
-            text = display
-            textSize = if (isSystem) 11f else 13f
-            setTextColor(if (isSystem) muted else white)
-            setPadding(dp(11), dp(8), dp(11), dp(8))
-            maxWidth = (resources.displayMetrics.widthPixels * 0.78f).toInt()
-            background = GradientDrawable().apply {
-                setColor(when {
-                    isMine -> Color.rgb(16, 78, 91)
-                    isSystem -> Color.rgb(24, 35, 48)
-                    else -> Color.rgb(31, 45, 64)
-                })
-                cornerRadius = dp(12).toFloat()
-            }
-        }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = when { isMine -> Gravity.END; isSystem -> Gravity.CENTER; else -> Gravity.START }
-            setPadding(0, dp(3), 0, dp(3))
-            addView(bubble)
-        }
-        liveChatMessages.addView(row)
-        while (liveChatMessages.childCount > 500) liveChatMessages.removeViewAt(0)
-        liveChatScroll.post { liveChatScroll.fullScroll(View.FOCUS_DOWN) }
-    }
-
-    private fun renderLiveChatRoomTabs() {
-        if (!::liveChatRoomTabs.isInitialized) return
-        liveChatRoomTabs.removeAllViews()
-        if (liveChatJoinedRooms.isEmpty()) {
-            liveChatRoomTabs.addView(label("Belum ada room aktif.", 9, muted).apply { setPadding(0, 0, 0, 0) })
-            return
-        }
-        liveChatJoinedRooms.toList().forEach { room ->
-            val active = room.equals(liveChatActiveRoom, true)
-            val tab = secondaryButton(room) { selectLiveChatRoom(room) }.apply {
-                textSize = 11f
-                setTextColor(if (active) cyan else white)
-                minWidth = dp(72)
-            }
-            liveChatRoomTabs.addView(tab, LinearLayout.LayoutParams(-2, dp(26)).apply {
-                setMargins(dp(2), 0, dp(2), 0)
-            })
-        }
-    }
-
-    private fun selectLiveChatRoom(room: String) {
-        liveChatActiveRoom = room
-        liveChatCurrentRoom = room
-        if (::liveChatRoom.isInitialized) liveChatRoom.setText(room)
-        if (::liveChatMessages.isInitialized) {
-            liveChatMessages.removeAllViews()
-            liveChatRoomHistory[room.lowercase()]?.forEach { appendLiveChatLine(it) }
-        }
-        renderLiveChatRoomTabs()
-    }
-
-    private fun connectLiveChat() {
-        val user = liveChatUser.text.toString().trim()
-        val pass = liveChatPass.text.toString()
-        if (user.isBlank() || pass.isBlank()) { toast("Isi username dan password."); return }
-        if (liveChatSocket != null) { toast("Logout dari sesi lama terlebih dahulu."); return }
-        liveChatUsername = user
-        liveChatStatus.text = "CONNECTING | MENGHUBUNGKAN"
-        val req = Request.Builder().url("wss://developer.mig33.id/developer/ws").build()
-        liveChatSocket = client.newWebSocket(req, object : WebSocketListener() {
-            override fun onMessage(ws: WebSocket, text: String) {
-                if (liveChatSocket !== ws) return
-                val m = try { JSONObject(text) } catch (_: Exception) { chatLog(text); return }
-                when (m.optString("type")) {
-                    "auth.required" -> ws.send(JSONObject().put("type","developer.login").put("username",user).put("password",pass).toString())
-                    "session.ready" -> {
-                        val data = m.optJSONObject("data")
-                        val developer = data?.optJSONObject("developer")
-                        val p = developer?.optJSONArray("permissions") ?: JSONArray()
-                        liveChatCanSend = (0 until p.length()).any { p.optString(it) == "messaging.send" }
-                        liveChatCanLeave = (0 until p.length()).any { p.optString(it) == "rooms.leave" }
-                        liveChatCanTransfer = (0 until p.length()).any { p.optString(it) == "wallet.transfer" }
-                        val canReadWallet = (0 until p.length()).any { p.optString(it) == "wallet.read" }
-                        liveChatConnected = true
-                        liveChatStatus.text = if (liveChatCanSend) "ONLINE | SIAP CHAT" else "ONLINE | TANPA IZIN KIRIM"
-                        updateLiveChatCredit(m)
-                        updateLiveChatContacts(m)
-                        if (canReadWallet) {
-                            ws.send(JSONObject().put("type", "wallet.balance").toString())
-                        } else {
-                            chatLog("[SYSTEM] Izin wallet.read tidak tersedia.")
-                        }
-                        chatLog("[SYSTEM] Login berhasil sebagai $user")
-                    }
-                    "session.replaced" -> { liveChatConnected=false; liveChatCanSend=false; liveChatStatus.text="SESSION REPLACED" }
-                    "wallet.balance.result" -> updateLiveChatCredit(m)
-                    "wallet.transfer.result" -> {
-                        val data = m.optJSONObject("data") ?: JSONObject()
-                        val status = data.optString("status")
-                        updateLiveChatCredit(m)
-                        if (status.equals("transferred", true)) {
-                            chatLog("[SYSTEM] Transfer CR berhasil.")
-                            toast("Transfer CR berhasil.")
-                        } else {
-                            val detail = data.optString("message").ifBlank { status.ifBlank { "Status transfer tidak diketahui." } }
-                            chatLog("[ERROR] Transfer gagal: $detail")
-                            toast("Transfer gagal: $detail")
-                        }
-                    }
-                    "error" -> {
-                        // Tampilkan respons asli server agar penyebab login ditolak terlihat.
-                        chatLog("[ERROR] Respons server: $text")
-                        liveChatStatus.text = "LOGIN DITOLAK SERVER"
-                    }
-                    "pong" -> Unit
-                    else -> {
-                        val data = m.optJSONObject("data") ?: m
-                        updateLiveChatCredit(m)
-                        updateLiveChatContacts(m)
-                        val body = data.optString("message", data.optString("text", ""))
-                        val sender = data.optString("username", data.optString("sender", data.optString("from", "")))
-                        if (body.isNotBlank()) {
-                            val room = data.optString("room", m.optString("room", liveChatActiveRoom))
-                            chatLog(if (sender.isNotBlank()) "$sender: $body" else body, room)
-                        } else if (m.optString("type").endsWith(".result")) {
-                            val status = data.optString("status")
-                            if (status.isNotBlank()) chatLog("[SYSTEM] Aksi selesai: " + status)
-                        }
-                    }
-                }
-            }
-            override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="CONNECTION FAILED"; chatLog("[ERROR] "+t.message) }
-            }
-            override fun onClosed(ws: WebSocket, code: Int, reason: String) {
-                if (liveChatSocket === ws) { liveChatSocket=null; liveChatConnected=false; liveChatStatus.text="OFFLINE | LOGOUT" }
-            }
-        })
-    }
-    private fun joinLiveChatRoom() {
-        val room = liveChatRoom.text.toString().trim()
-        if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
-        if (room.isBlank()) { toast("Isi nama room."); return }
-        if (liveChatSocket?.send(JSONObject().put("type", "room.join").put("room", room).toString()) == true) {
-            liveChatJoinedRooms.add(room)
-            liveChatRoomHistory.getOrPut(room.lowercase()) { mutableListOf() }
-            selectLiveChatRoom(room)
-            chatLog("[SYSTEM] Permintaan masuk room $room dikirim.", room)
-        } else toast("Gagal mengirim permintaan Join Room.")
-    }
-    private fun leaveLiveChatRoom() {
-        val room = liveChatRoom.text.toString().trim().ifBlank { liveChatActiveRoom }
-        if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
-        if (room.isBlank()) { toast("Belum ada room untuk ditinggalkan."); return }
-        if (!liveChatCanLeave) { toast("Izin rooms.leave tidak tersedia pada sesi ini."); return }
-        val packet = JSONObject().put("type", "room.leave").put("room", room)
-        if (liveChatSocket?.send(packet.toString()) == true) {
-            chatLog("[SYSTEM] Permintaan keluar dari room $room dikirim.", room)
-            liveChatJoinedRooms.removeAll { it.equals(room, true) }
-            val nextRoom = liveChatJoinedRooms.lastOrNull().orEmpty()
-            liveChatActiveRoom = nextRoom
-            liveChatCurrentRoom = nextRoom
-            if (::liveChatRoom.isInitialized) liveChatRoom.setText(nextRoom)
-            if (::liveChatMessages.isInitialized) {
-                liveChatMessages.removeAllViews()
-                if (nextRoom.isNotBlank()) liveChatRoomHistory[nextRoom.lowercase()]?.forEach { appendLiveChatLine(it) }
-            }
-            renderLiveChatRoomTabs()
-        } else toast("Gagal mengirim permintaan Leave Room.")
-    }
-
-    private fun updateLiveChatCredit(message: JSONObject) {
-        val data = message.optJSONObject("data") ?: message
-        val developer = data.optJSONObject("developer")
-        val wallet = data.optJSONObject("wallet") ?: developer?.optJSONObject("wallet")
-            ?: data.optJSONObject("result")?.optJSONObject("wallet")
-        if (wallet != null) {
-            val balanceCr = wallet.optString("balance_cr")
-            val labelValue = wallet.optString("label")
-            val milli = wallet.optString("balance_milli_cr")
-            liveChatCreditValue = when {
-                balanceCr.isNotBlank() -> "$balanceCr CR"
-                labelValue.isNotBlank() -> labelValue
-                milli.isNotBlank() -> milli
-                else -> liveChatCreditValue
-            }
-        }
-        if (::liveChatCredit.isInitialized) {
-            liveChatCredit.text = if (liveChatCreditValue.isNotBlank())
-                "CREDIT (CR): $liveChatCreditValue" else "CREDIT (CR): menunggu data server"
-            liveChatCredit.setTextColor(if (liveChatCreditValue.isNotBlank()) green else orange)
-        }
-    }
-
-    private fun updateLiveChatContacts(message: JSONObject) {
-        val data = message.optJSONObject("data") ?: message
-        val keys = arrayOf("contacts", "contact_list", "users", "participants", "members")
-        for (key in keys) {
-            val list = data.optJSONArray(key) ?: continue
-            val names = mutableListOf<String>()
-            for (i in 0 until list.length()) {
-                val item = list.opt(i)
-                val name = if (item is JSONObject) item.optString("username", item.optString("nickname", item.optString("name", ""))) else item?.toString().orEmpty()
-                if (name.isNotBlank()) names.add(name.trim())
-            }
-            if (names.isNotEmpty()) runOnUiThread {
-                if (::liveChatContacts.isInitialized) {
-                    liveChatContacts.removeAllViews()
-                    names.distinctBy { it.lowercase() }.take(100).forEach { name ->
-                        liveChatContacts.addView(label(name, 12, white))
-                    }
-                }
-            }
-            return
-        }
-    }
-
-    private fun renderLiveChatContacts() {
-        if (!::liveChatContacts.isInitialized) return
-        liveChatContacts.removeAllViews()
-        liveChatContacts.addView(label("Kontak/user akan tampil jika server mengirim datanya.", 11, muted))
-    }
-
-    private fun sendLiveChatMessage() {
-        val room = liveChatRoom.text.toString().trim().ifBlank { liveChatActiveRoom }
-        val msg = liveChatInput.text.toString().trim()
-        if (!liveChatConnected || liveChatSocket == null) { toast("Login terlebih dahulu."); return }
-        if (!liveChatCanSend) { toast("Izin messaging.send tidak tersedia."); return }
-        if (room.isBlank() || msg.isBlank()) { toast("Pilih atau masukkan room terlebih dahulu."); return }
-        val packet = JSONObject().put("type", "room.send_message").put("room", room).put("message", msg)
-        if (liveChatSocket?.send(packet.toString()) == true) {
-            if (liveChatJoinedRooms.none { it.equals(room, true) }) liveChatJoinedRooms.add(room)
-            selectLiveChatRoom(room)
-            chatLog("[ME] $msg", room)
-            liveChatInput.setText("")
-        } else toast("Gagal mengirim pesan.")
-    }
-    private fun showLiveChatTransferDialog() {
-        if (!liveChatConnected || liveChatSocket == null) { toast("Login Live Chat terlebih dahulu."); return }
-        if (!liveChatCanTransfer) { toast("Izin wallet.transfer tidak tersedia."); return }
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
-        val recipientInput = EditText(this).apply { hint = "Username penerima"; setSingleLine(true); setTextColor(Color.BLACK); setHintTextColor(Color.DKGRAY) }
-        val amountInput = EditText(this).apply { hint = "Jumlah CR"; setSingleLine(true); setTextColor(Color.BLACK); setHintTextColor(Color.DKGRAY); inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
-        val pinInput = EditText(this).apply { hint = "PIN wallet"; setSingleLine(true); setTextColor(Color.BLACK); setHintTextColor(Color.DKGRAY); inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD }
-        form.addView(label("PENERIMA", 12, cyan, true)); form.addView(recipientInput)
-        form.addView(label("JUMLAH CR", 12, cyan, true)); form.addView(amountInput)
-        form.addView(label("PIN", 12, cyan, true)); form.addView(pinInput)
-        val dialog = AlertDialog.Builder(this).setTitle("TRANSFER CREDIT").setView(form).setNegativeButton("BATAL", null).setPositiveButton("SEND", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val recipient = recipientInput.text.toString().trim()
-                val pin = pinInput.text.toString()
-                val amountText = amountInput.text.toString().trim().replace(',', '.')
-                val milliCr = try { BigDecimal(amountText).movePointRight(3).longValueExact() } catch (_: Exception) { 0L }
-                when {
-                    recipient.isBlank() -> toast("Isi username penerima.")
-                    recipient.equals(liveChatUsername, true) -> toast("Penerima tidak boleh sama dengan pengirim.")
-                    milliCr <= 0L -> toast("Jumlah CR tidak valid. Maksimal 3 angka desimal.")
-                    pin.isBlank() -> toast("Isi PIN wallet.")
-                    liveChatSocket == null || !liveChatConnected -> toast("Koneksi terputus.")
-                    else -> {
-                        val packet = JSONObject().put("type", "wallet.transfer").put("to_username", recipient).put("amount_milli_cr", milliCr).put("pin", pin).put("idempotency_key", java.util.UUID.randomUUID().toString())
-                        if (liveChatSocket?.send(packet.toString()) == true) {
-                            chatLog("[SYSTEM] Permintaan transfer dikirim ke " + recipient + ".")
-                            dialog.dismiss()
-                        } else toast("Permintaan transfer gagal dikirim.")
-                    }
-                }
-            }
-        }
-        dialog.show()
-    }
-
-    private fun disconnectLiveChat() {
-        val ws=liveChatSocket; liveChatSocket=null; liveChatConnected=false; liveChatCanSend=false; liveChatCanLeave=false; liveChatCanTransfer=false; liveChatCurrentRoom=""; liveChatActiveRoom=""; liveChatJoinedRooms.clear(); liveChatUsername=""
-        if (::liveChatRoomTabs.isInitialized) renderLiveChatRoomTabs()
-        ws?.close(1000,"logout")
-        if (::liveChatStatus.isInitialized) liveChatStatus.text="OFFLINE | LOGOUT"
-        chatLog("[SYSTEM] Logout.")
-    }
 
     override fun onDestroy() {
         accounts.forEach {
