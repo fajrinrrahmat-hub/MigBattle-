@@ -244,6 +244,7 @@ private val selectedKickTargets =
     private lateinit var accountList: LinearLayout
     private lateinit var diagnosticStatus: TextView
     private lateinit var activityLog: TextView
+    private lateinit var activityLogScroll: ScrollView
     private lateinit var accountCount: TextView
     private lateinit var connectionCount: TextView
     private lateinit var participantList: LinearLayout
@@ -545,7 +546,7 @@ private fun renderMain() {
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     )
     val closeButton = TextView(this).apply {
-        text = "鑴�"
+        text = "脳"
         textSize = 26f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
@@ -656,8 +657,8 @@ private fun renderMain() {
         })
     }
 
-    addNavTab("ACCOUNT", accountPage)
-    addNavTab("ROOM", roomPage)
+    addNavTab("TROOPS", accountPage)
+    addNavTab("MIGBATTLE BETA", roomPage)
     addNavTab("BATTLE", battlePage)
     addNavTab("TARGET", targetPage)
     addNavTab("LOGS", logPage)
@@ -754,8 +755,8 @@ private fun renderMain() {
     roomCard.addView(roomActions)
 
     val roomTestActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    roomTestActions.addView(secondaryButton("TEST ENTER") { testEnterRoom() }, LinearLayout.LayoutParams(0, dp(34), 1f))
-    roomTestActions.addView(secondaryButton("TEST LEAVE") { testLeaveRoom() }, LinearLayout.LayoutParams(0, dp(34), 1f))
+    roomTestActions.addView(secondaryButton("TEST ENTER ROOM") { testEnterRoom() }, LinearLayout.LayoutParams(0, dp(34), 1f))
+    roomTestActions.addView(secondaryButton("TEST LEAVE ROOM") { testLeaveRoom() }, LinearLayout.LayoutParams(0, dp(34), 1f))
     roomCard.addView(roomTestActions)
 
     roomCard.addView(
@@ -877,8 +878,23 @@ timerCard.addView(kickThresholdInput)
     )
 
     activityLog.setPadding(dp(6), dp(4), dp(6), dp(4))
+    activityLog.setTextIsSelectable(true)
 
-    logCard.addView(activityLog)
+    // Live Console memiliki area scroll sendiri agar log panjang tidak
+    // mendorong seluruh halaman dan pesan terbaru tetap dapat diikuti.
+    activityLogScroll = ScrollView(this).apply {
+        isFillViewport = false
+        isVerticalScrollBarEnabled = true
+        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        addView(activityLog, ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,
+            ScrollView.LayoutParams.WRAP_CONTENT
+        ))
+    }
+    logCard.addView(activityLogScroll, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        dp(230)
+    ))
 
     logPage.addView(logCard)
 
@@ -2401,7 +2417,12 @@ private fun kickAllSelectedTargets() {
 
         activityLog.text = (
             activityLog.text.toString() + "\n- " + message
-        ).takeLast(2500)
+        ).takeLast(12000)
+        if (::activityLogScroll.isInitialized) {
+            activityLogScroll.post {
+                activityLogScroll.fullScroll(View.FOCUS_DOWN)
+            }
+        }
     }
 
 private fun panel(): LinearLayout {
