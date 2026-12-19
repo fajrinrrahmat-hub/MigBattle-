@@ -546,7 +546,7 @@ private fun renderMain() {
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     )
     val closeButton = TextView(this).apply {
-        text = "鑴�"
+        text = "脳"
         textSize = 26f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
@@ -1349,20 +1349,20 @@ val body = payload.toString().toRequestBody(mediaType)
                 diagnosticSuccessChecks += onlineNow
                 diagnosticFailureChecks += failedNow
 
-                val loginSuccessNow = accounts.count {
-                    it.connected && it.socket != null
-                }
-                val loginPendingOrFailed = (accounts.size - loginSuccessNow).coerceAtLeast(0)
+                val loginSuccessNow = targets.count { it.apiAuthenticated }
+                val gatewayOnlineNow = targets.count { it.connected && it.socket != null }
+                val loginPendingOrFailed = (targets.size - loginSuccessNow).coerceAtLeast(0)
 
                 if (::diagnosticStatus.isInitialized) {
                     diagnosticStatus.text =
                         "LOGIN ALL + DIAGNOSIS SELURUH AKUN\n" +
-                        "Jumlah akun: ${accounts.size}\n" +
-                        "LOGIN SUKSES: $loginSuccessNow\n" +
-                        "BELUM LOGIN / GAGAL: $loginPendingOrFailed\n" +
+                        "Jumlah akun: ${targets.size}\n" +
+                        "LOGIN API MIGPY BERHASIL: $loginSuccessNow\n" +
+                        "LOGIN API BELUM BERHASIL: $loginPendingOrFailed\n" +
+                        "GATEWAY ROOM AKTIF: $gatewayOnlineNow\n" +
                         "PUTARAN DIAGNOSIS: $diagnosticRound / 10\n" +
-                        "DIAGNOSIS SUKSES: $diagnosticSuccessChecks / $totalChecks\n" +
-                        "DIAGNOSIS GAGAL: $diagnosticFailureChecks / $totalChecks"
+                        "PEMERIKSAAN GATEWAY AKTIF: $diagnosticSuccessChecks / $totalChecks\n" +
+                        "PEMERIKSAAN GATEWAY GAGAL: $diagnosticFailureChecks / $totalChecks"
                 }
 
                 if (diagnosticRound < 10) {
