@@ -509,35 +509,7 @@ private var participantRoom: String = ""
 private fun renderMain() {
     val root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = object : android.graphics.drawable.Drawable() {
-            private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            override fun draw(canvas: android.graphics.Canvas) {
-                val b = bounds
-                val save = canvas.save()
-                canvas.drawColor(bg)
-                fun glow(x: Float, y: Float, radius: Float, color: Int, strength: Int) {
-                    glowPaint.shader = android.graphics.RadialGradient(
-                        x, y, radius,
-                        intArrayOf(Color.argb(strength, Color.red(color), Color.green(color), Color.blue(color)),
-                            Color.argb(strength / 3, Color.red(color), Color.green(color), Color.blue(color)), Color.TRANSPARENT),
-                        floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(b, glowPaint)
-                    glowPaint.shader = null
-                }
-                val w = b.width().toFloat()
-                val h = b.height().toFloat()
-                glow(w * 0.18f, h * 0.12f, w * 0.92f, Color.rgb(0, 102, 255), 175)
-                glow(w * 0.84f, h * 0.28f, w * 0.78f, Color.rgb(0, 83, 255), 145)
-                glow(w * 0.50f, h * 0.62f, w * 0.88f, Color.rgb(0, 75, 220), 125)
-                glow(w * 0.16f, h * 0.88f, w * 0.72f, Color.rgb(0, 112, 255), 105)
-                canvas.restoreToCount(save)
-            }
-            override fun setAlpha(alpha: Int) { glowPaint.alpha = alpha }
-            override fun setColorFilter(filter: android.graphics.ColorFilter?) { glowPaint.colorFilter = filter }
-            @Deprecated("Deprecated in Java")
-            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
-        }
+        setBackgroundColor(Color.rgb(13, 18, 27))
     }
 
     val header = panel()
@@ -549,13 +521,8 @@ private fun renderMain() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    brandText.addView(label("INFINITY", 19, cyan, true).apply {
-        typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
-        letterSpacing = 0.075f
-        setShadowLayer(dp(13).toFloat(), 0f, 0f, purple)
-    })
-    brandText.addView(label("MIGPY // INFINITY EDITION", 11, cyan, true))
-    brandText.addView(label("Created By Gojo", 12, white))
+    brandText.addView(label("INFINITY MIGPY", 20, white, true))
+    brandText.addView(label("Room and account manager", 12, gray))
     brandRow.addView(
         brandText,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -589,124 +556,66 @@ private fun renderMain() {
     root.addView(stats)
 
 
-    // TAB NAVIGATION
-val nav = LinearLayout(this).apply {
-    orientation = LinearLayout.HORIZONTAL
-    gravity = Gravity.CENTER
-}
-
-root.addView(
-    nav,
-    LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        dp(34)
-    )
-)
-
-val commandPage = basePage()
-val multiPage = basePage()
-val warPage = basePage()
-val systemPage = basePage()
-
-val pages = listOf(
-    commandPage,
-    multiPage,
-    warPage,
-    systemPage,
-)
-
-fun selectTab(selected: LinearLayout) {
-    pages.forEach {
-        it.visibility =
-            if (it === selected) View.VISIBLE
-            else View.GONE
+    // NAVIGATION - compact tabs inspired by MigPy Kick
+    val navScroll = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        setFillViewport(false)
     }
-}
+    val nav = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(4), dp(2), dp(4), dp(2))
+    }
+    navScroll.addView(nav)
+    root.addView(navScroll, LinearLayout.LayoutParams(-1, dp(48)))
 
-fun addNavButton(
-    title: String,
-    action: () -> Unit
-) {
-    val button = accentButton(title, action).apply {
-        background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(0, 105, 210), Color.rgb(0, 73, 190), Color.rgb(0, 174, 255))
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(75, 190, 255))
+    val accountPage = basePage()
+    val roomPage = basePage()
+    val battlePage = basePage()
+    val targetPage = basePage()
+    val logPage = basePage()
+    val pages = listOf(accountPage, roomPage, battlePage, targetPage, logPage)
+    val tabButtons = mutableListOf<TextView>()
+
+    fun selectTab(selected: LinearLayout) {
+        pages.forEach { it.visibility = if (it === selected) View.VISIBLE else View.GONE }
+        val selectedIndex = pages.indexOf(selected)
+        tabButtons.forEachIndexed { index, tab ->
+            val active = index == selectedIndex
+            tab.setTextColor(if (active) Color.WHITE else Color.rgb(158, 170, 188))
+            tab.background = GradientDrawable().apply {
+                cornerRadius = dp(7).toFloat()
+                setColor(if (active) Color.rgb(35, 91, 151) else Color.rgb(24, 31, 43))
+                if (active) setStroke(dp(1), Color.rgb(68, 145, 220))
+            }
         }
-        setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 132, 255))
-        textSize = 11f
-        minWidth = 0
-        minimumWidth = 0
-        isAllCaps = false
-        setTextColor(Color.WHITE)
-        gravity = Gravity.CENTER
-        maxLines = 2
-        setPadding(dp(2), dp(4), dp(2), dp(4))
     }
 
-    nav.addView(
-        button,
-        LinearLayout.LayoutParams(
-            0,
-            dp(52),
-            1f
-        ).apply {
-            setMargins(dp(3), dp(2), dp(3), dp(2))
+    fun addNavTab(title: String, page: LinearLayout) {
+        val tab = TextView(this).apply {
+            text = title
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(158, 170, 188))
+            setPadding(dp(14), 0, dp(14), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(7).toFloat()
+                setColor(Color.rgb(24, 31, 43))
+            }
+            setOnClickListener { selectTab(page) }
         }
-    )
-}
+        tabButtons.add(tab)
+        nav.addView(tab, LinearLayout.LayoutParams(-2, dp(36)).apply {
+            setMargins(dp(3), 0, dp(3), 0)
+        })
+    }
 
-addNavButton("COMMAND") {
-    selectTab(commandPage)
-}
-
-addNavButton("MULTI ID") {
-    selectTab(multiPage)
-}
-
-addNavButton("INFINITY") {
-    selectTab(warPage)
-}
-
-addNavButton("SYSTEM") {
-    selectTab(systemPage)
-}
-    // =================================
-    // COMMAND CENTER
-    // =================================
-
-    val commandCard = panel()
-
-    commandCard.addView(
-        sectionTitle("COMMAND CENTER")
-    )
-
-    commandCard.addView(
-        label(
-            "WELCOME TO INFINITY",
-            19,
-            cyan,
-            true
-        )
-    )
-
-    commandCard.addView(
-        label(
-            "MigPy Companion Interface // API pending",
-            13,
-            gray
-        )
-    )
-
-    commandCard.addView(
-        accentButton("OPEN INFINITY") {
-            selectTab(warPage)
-        }
-    )
-
-    commandPage.addView(commandCard)
+    addNavTab("ACCOUNT", accountPage)
+    addNavTab("ROOM", roomPage)
+    addNavTab("BATTLE", battlePage)
+    addNavTab("TARGET", targetPage)
+    addNavTab("LOGS", logPage)
 
     // =================================
     // MULTI ID
@@ -763,7 +672,7 @@ addNavButton("SYSTEM") {
     )
     accountsCard.addView(diagnosticStatus)
 
-    multiPage.addView(accountsCard)
+    accountPage.addView(accountsCard)
 
     // =================================
     // INFINITY
@@ -805,7 +714,7 @@ addNavButton("SYSTEM") {
         }
     )
 
-    warPage.addView(roomCard)
+    roomPage.addView(roomCard)
 
     // BATTLE TIMER
 
@@ -846,7 +755,7 @@ timerCard.addView(kickThresholdInput)
         }
     )
 
-    warPage.addView(timerCard)
+    battlePage.addView(timerCard)
 
     // TWO SIDE-BY-SIDE LIST BOXES: PARTICIPANTS & TARGETS
     val listsRow = LinearLayout(this).apply {
@@ -895,7 +804,7 @@ timerCard.addView(kickThresholdInput)
     listsRow.addView(kickCard, LinearLayout.LayoutParams(
         0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
     ).apply { setMargins(dp(4), 0, 0, 0) })
-    warPage.addView(listsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    targetPage.addView(listsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
     // =================================
     // SYSTEM
@@ -921,7 +830,7 @@ timerCard.addView(kickThresholdInput)
 
     logCard.addView(activityLog)
 
-    systemPage.addView(logCard)
+    logPage.addView(logCard)
 
     val securityCard = panel().apply { setPadding(dp(6), dp(3), dp(6), dp(3)) }
 
@@ -935,16 +844,13 @@ timerCard.addView(kickThresholdInput)
         }
     )
 
-    systemPage.addView(securityCard)
+    logPage.addView(securityCard)
 
     // ADD PAGES
-
-    root.addView(commandPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-    root.addView(multiPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-    root.addView(warPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-    root.addView(systemPage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-
-    selectTab(commandPage)
+    pages.forEach { page ->
+        root.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+    selectTab(accountPage)
 
     setContentView(root)
 }
@@ -2191,14 +2097,12 @@ private fun panel(): LinearLayout {
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(7), dp(4), dp(7), dp(4))
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(8, 30, 72), panelColor, Color.rgb(8, 13, 27))
-        ).apply {
-            cornerRadius = dp(13).toFloat()
-            setStroke(dp(1), Color.rgb(0, 130, 255))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(9).toFloat()
+            setColor(Color.rgb(25, 33, 45))
+            setStroke(dp(1), Color.rgb(54, 68, 86))
         }
-        elevation = dp(4).toFloat()
+        elevation = dp(1).toFloat()
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2231,13 +2135,10 @@ private fun accentButton(
         minHeight = dp(30)
         minimumHeight = dp(30)
         setPadding(dp(4), 0, dp(4), 0)
-        elevation = dp(5).toFloat()
-        background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(0, 190, 255), Color.rgb(0, 105, 220), Color.rgb(91, 53, 210))
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(83, 190, 255))
+        elevation = dp(1).toFloat()
+        background = GradientDrawable().apply {
+            cornerRadius = dp(7).toFloat()
+            setColor(Color.rgb(35, 105, 170))
         }
         setOnClickListener { action() }
     }
@@ -2255,13 +2156,11 @@ private fun secondaryButton(
         minHeight = dp(30)
         minimumHeight = dp(30)
         setPadding(dp(4), 0, dp(4), 0)
-        elevation = dp(2).toFloat()
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(16, 31, 57), Color.rgb(8, 16, 32))
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(0, 119, 210))
+        elevation = 0f
+        background = GradientDrawable().apply {
+            cornerRadius = dp(7).toFloat()
+            setColor(Color.rgb(47, 58, 73))
+            setStroke(dp(1), Color.rgb(75, 91, 111))
         }
         setOnClickListener { action() }
     }
