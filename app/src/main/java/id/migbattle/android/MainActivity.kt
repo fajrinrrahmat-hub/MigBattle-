@@ -33,8 +33,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 
 class MainActivity : AppCompatActivity() {
-    // MIGPY UI PREVIEW: the official MigPy login/API endpoint has not been verified.
-    // This placeholder intentionally prevents credentials from being sent to the legacy MIG33 API.
+    // MigPy REST login is based on the login contract found in the supplied MigPy Kick APK.
+    // Room/gateway transport is separate and is not treated as connected by REST login alone.
     
 private fun startBattleTimer(requireThreshold: Boolean = true) {
     if (battleTimerRunnable != null) {
@@ -220,6 +220,13 @@ private var diagnosticActive = false
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
 
+    // REST client khusus autentikasi MigPy (batas waktu normal, bukan WebSocket).
+    private val authClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(25, TimeUnit.SECONDS)
+        .build()
+
     private val accounts = mutableListOf<Account>()
     private val keyAlias = "INFINITY_AES_KEY"
 
@@ -260,6 +267,11 @@ private var participantRoom: String = ""
         var socket: WebSocket? = null
         var connected = false
         var manualClose = false
+        var loginInProgress = false
+        var apiAuthenticated = false
+        var apiToken: String? = null
+        var refreshToken: String? = null
+        var migpyUserId: String? = null
         var retryCount = 0
 
         var canRead = false
@@ -970,7 +982,7 @@ setHintTextColor(0xFF000000.toInt())
             }
         }
 
-        if (connect) openSocket(account)
+        if (connect) loginToMigPy(account)
     }
 
     private fun renderAccountRows() {
@@ -994,10 +1006,21 @@ setHintTextColor(0xFF000000.toInt())
                 },
                 LinearLayout.LayoutParams(0, dp(23), 1f)
             )
+            val statusText = when {
+                account.loginInProgress -> "LOGIN..."
+                account.apiAuthenticated -> "LOGIN OK"
+                account.connected -> "ONLINE"
+                else -> "OFFLINE"
+            }
+            val statusColor = when {
+                account.loginInProgress -> orange
+                account.apiAuthenticated || account.connected -> green
+                else -> muted
+            }
             val status = label(
-                if (account.connected) "ONLINE" else "OFFLINE",
+                statusText,
                 9,
-                if (account.connected) green else orange,
+                statusColor,
                 true
             ).apply {
                 gravity = Gravity.CENTER
@@ -1009,7 +1032,7 @@ setHintTextColor(0xFF000000.toInt())
             val ping = label(
                 account.pingMs?.let { "${it} ms" } ?: "-- ms",
                 9,
-                if (account.connected) cyan else muted,
+                if (account.apiAuthenticated || account.connected) cyan else muted,
                 true
             ).apply {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -1030,6 +1053,9 @@ setHintTextColor(0xFF000000.toInt())
             .setPositiveButton("HAPUS") { _, _ ->
                 account.manualClose = true
                 account.socket?.close(1000, "account removed")
+                account.apiToken = null
+                account.refreshToken = null
+                account.apiAuthenticated = false
 
                 accounts.remove(account)
 
@@ -1048,25 +1074,158 @@ setHintTextColor(0xFF000000.toInt())
 
     private fun connectAll() {
         if (accounts.isEmpty()) {
-            toast("Tambahkan akun terlebih dahulu.")
+            toast("Tambahkan akun MigPy terlebih dahulu.")
             return
         }
 
-        if (diagnosticActive) {
-            toast("LOGIN ALL dan diagnosis sedang berjalan.")
+        val pending = accounts.filter {
+            !it.apiAuthenticated && !it.loginInProgress
+        }
+
+        if (pending.isEmpty()) {
+            toast("Semua akun sudah login atau sedang diproses.")
             return
         }
 
-        accounts.forEach { account ->
-            if (!account.connected && account.socket == null) {
-                account.manualClose = false
-                account.retryCount = 0
-                openSocket(account)
+        pending.forEach { account ->
+            loginToMigPy(account)
+        }
+
+        log("LOGIN ALL: mengirim autentikasi resmi MigPy untuk ${pending.size} akun.")
+    }
+
+    /**
+     * Login REST MigPy. Kontrak yang ditemukan pada APK MigPy Kick:
+     * POST https://api.migpy.com/v1/login dengan LoginRequest(username, password).
+     * Token hanya dianggap sah bila server mengembalikan field token.
+     */
+    private fun loginToMigPy(account: Account) {
+        if (account.loginInProgress || account.apiAuthenticated) return
+
+        account.loginInProgress = true
+        setStatus(account, "LOGIN...", orange)
+        renderAccountRows()
+        refreshCounts()
+
+        val payload = JSONObject()
+            .put("username", account.username)
+            .put("password", account.password)
+
+        val mediaType = MediaType.parse("application/json; charset=utf-8")
+        val body = RequestBody.create(mediaType, payload.toString())
+        val request = Request.Builder()
+            .url("https://api.migpy.com/v1/login")
+            .post(body)
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+            .build()
+
+        authClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: java.io.IOException) {
+                ui.post {
+                    account.loginInProgress = false
+                    account.apiAuthenticated = false
+                    account.apiToken = null
+                    setStatus(account, "LOGIN GAGAL", orange)
+                    renderAccountRows()
+                    refreshCounts()
+                    log("${account.username}: koneksi login MigPy gagal: ${e.message ?: "network error"}")
+                }
             }
+
+            override fun onResponse(call: Call, response: Response) {
+                val responseText = try {
+                    response.body?.string().orEmpty()
+                } catch (_: Exception) {
+                    ""
+                }
+                val statusCode = response.code
+                response.close()
+
+                ui.post {
+                    account.loginInProgress = false
+
+                    if (statusCode !in 200..299) {
+                        account.apiAuthenticated = false
+                        account.apiToken = null
+                        val serverMessage = extractApiError(responseText)
+                        setStatus(account, "LOGIN GAGAL", orange)
+                        log("${account.username}: MigPy menolak login (HTTP $statusCode)" +
+                            if (serverMessage.isNotBlank()) ": $serverMessage" else ".")
+                        renderAccountRows()
+                        refreshCounts()
+                        return@post
+                    }
+
+                    val json = try {
+                        JSONObject(responseText)
+                    } catch (_: Exception) {
+                        null
+                    }
+
+                    val token = json?.let {
+                        findApiString(it, setOf("token", "accessToken", "access_token"))
+                    }.orEmpty()
+
+                    if (token.isBlank()) {
+                        account.apiAuthenticated = false
+                        account.apiToken = null
+                        setStatus(account, "TOKEN KOSONG", orange)
+                        log("${account.username}: HTTP $statusCode diterima, tetapi token sesi tidak ditemukan. Login belum dianggap berhasil.")
+                        renderAccountRows()
+                        refreshCounts()
+                        return@post
+                    }
+
+                    account.apiToken = token
+                    account.refreshToken = json?.let {
+                        findApiString(it, setOf("refreshToken", "refresh_token"))
+                    }
+                    account.migpyUserId = json?.let {
+                        findApiString(it, setOf("userId", "user_id", "id"))
+                    }
+                    account.apiAuthenticated = true
+
+                    setStatus(account, "LOGIN OK", green)
+                    renderAccountRows()
+                    refreshCounts()
+                    log("${account.username}: LOGIN MIGPY BERHASIL. Token sesi diterima dan disimpan sementara di memori aplikasi.")
+                }
+            }
+        })
+    }
+
+    private fun findApiString(
+        root: JSONObject,
+        keys: Set<String>,
+        depth: Int = 0
+    ): String? {
+        if (depth > 5) return null
+
+        for (key in keys) {
+            val value = root.opt(key)
+            if (value is String && value.isNotBlank() && value != "null") return value
+            if (value is Number) return value.toString()
         }
 
-        log("LOGIN ALL: satu sesi login dimulai untuk ${accounts.size} akun.")
-        startTenRoundDiagnostics()
+        val nestedKeys = arrayOf("data", "session", "result", "user", "auth")
+        for (key in nestedKeys) {
+            val nested = root.optJSONObject(key) ?: continue
+            val found = findApiString(nested, keys, depth + 1)
+            if (!found.isNullOrBlank()) return found
+        }
+        return null
+    }
+
+    private fun extractApiError(raw: String): String {
+        if (raw.isBlank()) return "respons kosong"
+        return try {
+            val json = JSONObject(raw)
+            findApiString(json, setOf("message", "error", "detail", "description"))
+                ?.take(180) ?: "respons server tidak menjelaskan penyebab"
+        } catch (_: Exception) {
+            raw.replace(Regex("[\\r\\n]+"), " ").take(180)
+        }
     }
 
     // Diagnosis 10 putaran untuk seluruh akun. Ini bukan 10 sesi login.
@@ -1142,16 +1301,18 @@ setHintTextColor(0xFF000000.toInt())
         if (!::diagnosticStatus.isInitialized) return
 
         val total = accounts.size
+        val loginOk = accounts.count { it.apiAuthenticated }
+        val loggingIn = accounts.count { it.loginInProgress }
         val online = accounts.count { it.connected && it.socket != null }
-        val connecting = accounts.count { !it.connected && it.socket != null }
-        val offline = total - online - connecting
+        val offline = total - loginOk - loggingIn
 
         diagnosticStatus.text =
-            "STATUS KONEKSI SELURUH AKUN\n" +
+            "STATUS LOGIN MIGPY\n" +
             "Total akun: $total\n" +
-            "LOGIN SUKSES / ONLINE: $online\n" +
-            "Menghubungkan: $connecting\n" +
-            "Offline: $offline" +
+            "LOGIN API BERHASIL: $loginOk\n" +
+            "Sedang login: $loggingIn\n" +
+            "Belum login / gagal: ${offline.coerceAtLeast(0)}\n" +
+            "Gateway aktif: $online" +
             if (diagnosticActive) {
                 "\nPUTARAN DIAGNOSIS: $diagnosticRound / 10" +
                     "\nDIAGNOSIS SUKSES: $diagnosticSuccessChecks" +
@@ -1171,6 +1332,11 @@ setHintTextColor(0xFF000000.toInt())
             account.socket?.close(1000, "disconnect all")
             account.socket = null
             account.connected = false
+            account.loginInProgress = false
+            account.apiAuthenticated = false
+            account.apiToken = null
+            account.refreshToken = null
+            account.migpyUserId = null
             account.pendingJoinRoom = null
             account.pendingLeaveRoom = null
             setStatus(account, "DIPUTUS", orange)
@@ -1200,6 +1366,11 @@ setHintTextColor(0xFF000000.toInt())
                     account.socket?.close(1000, "delete all accounts")
                     account.socket = null
                     account.connected = false
+                    account.loginInProgress = false
+                    account.apiAuthenticated = false
+                    account.apiToken = null
+                    account.refreshToken = null
+                    account.migpyUserId = null
                 }
                 accounts.clear()
 
@@ -1219,86 +1390,12 @@ setHintTextColor(0xFF000000.toInt())
     }
 
     private fun openSocket(account: Account) {
-        if (account.socket != null) return
-
-        account.manualClose = false
-        setStatus(account, "MENGHUBUNGKAN...", orange)
-
-        val request = Request.Builder()
-            .url("wss://migpy-api-not-configured.invalid/ws")
-            .build()
-
-        val newSocket = client.newWebSocket(
-            request,
-            object : WebSocketListener() {
-
-                override fun onOpen(webSocket: WebSocket, response: Response) {
-                    ui.post {
-                        if (account.socket !== webSocket) return@post
-                        setStatus(account, "SOCKET TERBUKA - MENUNGGU LOGIN", orange)
-                    }
-                }
-
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    ui.post {
-                        if (account.socket !== webSocket) return@post
-                        handleServerMessage(account, webSocket, text)
-                    }
-                }
-
-                override fun onFailure(
-                    webSocket: WebSocket,
-                    t: Throwable,
-                    response: Response?
-                ) {
-                    ui.post {
-                        if (account.socket !== webSocket) return@post
-
-                        account.connected = false
-                        account.socket = null
-                        account.pendingJoinRoom = null
-                        account.pendingLeaveRoom = null
-
-                        setStatus(account, "GAGAL: ${t.message ?: "koneksi"}", orange)
-                        refreshCounts()
-
-                        log("${account.username}: koneksi gagal: ${t.message}")
-
-                        if (!account.manualClose) {
-                            scheduleReconnect(account)
-                        }
-                    }
-                }
-
-                override fun onClosed(
-                    webSocket: WebSocket,
-                    code: Int,
-                    reason: String
-                ) {
-                    ui.post {
-                        if (account.socket !== webSocket) return@post
-
-                        account.connected = false
-                        account.socket = null
-                        account.pendingJoinRoom = null
-                        account.pendingLeaveRoom = null
-
-                        setStatus(account, "TERPUTUS", orange)
-                        refreshCounts()
-
-                        log("${account.username}: WebSocket ditutup: $code $reason")
-
-                        if (!account.manualClose) {
-                            scheduleReconnect(account)
-                        }
-                    }
-                }
-            }
-        )
-
-        account.socket = newSocket
+        // Login REST MigPy sudah ditangani oleh loginToMigPy().
+        // Gateway room memakai protokol UDP/handshake terpisah; jangan mengirim
+        // kredensial MigPy ke endpoint WebSocket MIG33 lama atau URL tebakan.
+        log("${account.username}: login API terpisah dari koneksi gateway room MigPy.")
     }
-    
+
     private fun handleServerMessage(
         account: Account,
         ws: WebSocket,
@@ -2059,10 +2156,22 @@ private fun kickAllSelectedTargets() {
     }
 
     private fun setStatus(account: Account, value: String, color: Int) {
-        val online = account.connected && value.equals("ONLINE", true)
-        account.statusView?.text = if (online) "ONLINE" else "OFFLINE"
-        account.statusView?.setTextColor(if (online) green else orange)
-        if (!online) {
+        val display = when {
+            account.loginInProgress -> "LOGIN..."
+            account.apiAuthenticated -> "LOGIN OK"
+            account.connected && value.equals("ONLINE", true) -> "ONLINE"
+            value.equals("LOGIN GAGAL", true) -> "GAGAL"
+            value.equals("TOKEN KOSONG", true) -> "NO TOKEN"
+            else -> "OFFLINE"
+        }
+        val displayColor = when (display) {
+            "LOGIN OK", "ONLINE" -> green
+            "LOGIN..." -> orange
+            else -> muted
+        }
+        account.statusView?.text = display
+        account.statusView?.setTextColor(displayColor)
+        if (display != "ONLINE") {
             account.pingMs = null
             account.lastPingSentAt = 0L
             account.pingView?.text = "-- ms"
@@ -2077,7 +2186,7 @@ private fun kickAllSelectedTargets() {
 
         if (::connectionCount.isInitialized) {
             connectionCount.text =
-                "Terhubung: ${accounts.count { it.connected }}"
+                "Login MigPy: ${accounts.count { it.apiAuthenticated }}"
         }
 
         if (::diagnosticStatus.isInitialized) {
