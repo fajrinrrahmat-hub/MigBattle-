@@ -290,6 +290,9 @@ private var participantRoom: String = ""
         var pingView: TextView? = null
         var lastPingSentAt: Long = 0L
         var pingMs: Long? = null
+        var creditText: String = "--"
+        var pingTask: Runnable? = null
+        var pingCall: Call? = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1008,6 +1011,13 @@ setHintTextColor(0xFF000000.toInt())
                 },
                 LinearLayout.LayoutParams(0, dp(23), 1f)
             )
+            val credit = label("CR: ${account.creditText}", 9, orange, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(dp(2), 0, dp(2), 0)
+            }
+            row.addView(credit, LinearLayout.LayoutParams(dp(62), dp(23)))
             val statusText = when {
                 account.loginInProgress -> "LOGIN..."
                 account.apiAuthenticated -> "LOGIN OK"
@@ -1054,6 +1064,7 @@ setHintTextColor(0xFF000000.toInt())
             .setNegativeButton("BATAL", null)
             .setPositiveButton("HAPUS") { _, _ ->
                 account.manualClose = true
+                stopAccountPing(account)
                 account.socket?.close(1000, "account removed")
                 account.apiToken = null
                 account.refreshToken = null
@@ -1126,6 +1137,7 @@ val body = payload.toString().toRequestBody(mediaType)
                 ui.post {
                     account.loginInProgress = false
                     account.apiAuthenticated = false
+                    stopAccountPing(account)
                     account.apiToken = null
                     setStatus(account, "LOGIN GAGAL", orange)
                     renderAccountRows()
@@ -1148,6 +1160,7 @@ val body = payload.toString().toRequestBody(mediaType)
 
                     if (statusCode !in 200..299) {
                         account.apiAuthenticated = false
+                        stopAccountPing(account)
                         account.apiToken = null
                         val serverMessage = extractApiError(responseText)
                         setStatus(account, "LOGIN GAGAL", orange)
@@ -1170,6 +1183,7 @@ val body = payload.toString().toRequestBody(mediaType)
 
                     if (token.isBlank()) {
                         account.apiAuthenticated = false
+                        stopAccountPing(account)
                         account.apiToken = null
                         setStatus(account, "TOKEN KOSONG", orange)
                         log("${account.username}: HTTP $statusCode diterima, tetapi token sesi tidak ditemukan. Login belum dianggap berhasil.")
@@ -1185,15 +1199,46 @@ val body = payload.toString().toRequestBody(mediaType)
                     account.migpyUserId = json?.let {
                         findApiString(it, setOf("userId", "user_id", "id"))
                     }
+                    account.creditText = json?.let { findApiCredit(it) } ?: "--"
                     account.apiAuthenticated = true
 
                     setStatus(account, "LOGIN OK", green)
                     renderAccountRows()
                     refreshCounts()
+                    startAccountPing(account)
                     log("${account.username}: LOGIN MIGPY BERHASIL. Token sesi diterima dan disimpan sementara di memori aplikasi.")
                 }
             }
         })
+    }
+
+    private fun findApiCredit(root: JSONObject, depth: Int = 0): String {
+        if (depth > 7) return "--"
+        val creditKeys = setOf(
+            "credit", "credits", "balance", "coin", "coins",
+            "point", "points", "wallet_credit", "wallet_balance"
+        )
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val normalized = key.lowercase().replace("-", "_")
+            val value = root.opt(key)
+            if (normalized in creditKeys) {
+                when (value) {
+                    is Number -> return BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
+                    is String -> if (value.isNotBlank() && value != "null") return value
+                    is JSONObject -> {
+                        val nested = findApiCredit(value, depth + 1)
+                        if (nested != "--") return nested
+                    }
+                }
+            }
+            if (value is JSONObject) {
+                val nested = findApiCredit(value, depth + 1)
+                if (nested != "--") return nested
+            }
+        }
+        return "--"
     }
 
     private fun findApiString(
@@ -1330,6 +1375,7 @@ val body = payload.toString().toRequestBody(mediaType)
 
         accounts.forEach { account ->
             account.manualClose = true
+            stopAccountPing(account)
             account.socket?.close(1000, "disconnect all")
             account.socket = null
             account.connected = false
@@ -1364,6 +1410,7 @@ val body = payload.toString().toRequestBody(mediaType)
                 val removed = accounts.size
                 accounts.forEach { account ->
                     account.manualClose = true
+                    stopAccountPing(account)
                     account.socket?.close(1000, "delete all accounts")
                     account.socket = null
                     account.connected = false
@@ -2117,28 +2164,70 @@ private fun kickAllSelectedTargets() {
         return sent
     }
 
-    private fun pingLoop(account: Account, ws: WebSocket) {
-        ui.postDelayed({
-            if (
-                account.manualClose ||
-                !account.connected ||
-                account.socket !== ws
-            ) {
-                return@postDelayed
-            }
+    // Mengukur round-trip HTTP ke endpoint login MigPy untuk tiap akun.
+    // Ini adalah API latency, bukan ping sesi room/game.
+    private fun startAccountPing(account: Account) {
+        stopAccountPing(account)
+        if (!account.apiAuthenticated || account.manualClose) return
 
-            account.lastPingSentAt = android.os.SystemClock.elapsedRealtime()
-            val success = ws.send(
-                JSONObject().put("type", "ping").toString()
-            )
+        val task = object : Runnable {
+            override fun run() {
+                if (!account.apiAuthenticated || account.manualClose || isFinishing || isDestroyed) return
+                val currentTask = this
+                val startedAt = android.os.SystemClock.elapsedRealtime()
+                val request = Request.Builder()
+                    .url("https://api.migpy.com/v1/login")
+                    .head()
+                    .header("Accept", "application/json")
+                    .build()
 
-            if (success) {
-                pingLoop(account, ws)
-            } else {
-                log("${account.username}: pengiriman PING gagal.")
-                ws.close(1001, "ping failed")
+                val call = authClient.newCall(request)
+                account.pingCall = call
+                call.enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: java.io.IOException) {
+                        ui.post {
+                            if (account.pingCall !== call) return@post
+                            account.pingMs = null
+                            account.pingView?.text = "-- ms"
+                            account.pingView?.setTextColor(muted)
+                            scheduleNextAccountPing(account, currentTask)
+                        }
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        response.close()
+                        val elapsed = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                        ui.post {
+                            if (account.pingCall !== call) return@post
+                            if (account.apiAuthenticated && !account.manualClose) {
+                                account.pingMs = elapsed
+                                account.pingView?.text = "${elapsed} ms"
+                                account.pingView?.setTextColor(cyan)
+                            }
+                            scheduleNextAccountPing(account, currentTask)
+                        }
+                    }
+                })
             }
-        }, 40000)
+        }
+        account.pingTask = task
+        ui.post(task)
+    }
+
+    private fun scheduleNextAccountPing(account: Account, task: Runnable) {
+        if (account.apiAuthenticated && !account.manualClose && account.pingTask === task) {
+            ui.postDelayed(task, 30000L)
+        }
+    }
+
+    private fun stopAccountPing(account: Account) {
+        account.pingTask?.let { ui.removeCallbacks(it) }
+        account.pingTask = null
+        account.pingCall?.cancel()
+        account.pingCall = null
+        account.pingMs = null
+        account.pingView?.text = "-- ms"
+        account.pingView?.setTextColor(muted)
     }
 
     private fun scheduleReconnect(account: Account) {
@@ -2454,6 +2543,7 @@ override fun onActivityResult(
     override fun onDestroy() {
         accounts.forEach {
             it.manualClose = true
+            stopAccountPing(it)
             it.socket?.close(1000, "app closed")
         }
 
