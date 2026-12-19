@@ -1511,7 +1511,7 @@ if (raw.contains("has been started", ignoreCase = true)) {
                         permissionSet.joinToString().ifBlank { "tidak ada" }
                 )
 
-                pingLoop(account, ws)
+                // Ping per akun memakai startAccountPing() setelah autentikasi REST MigPy.
             }
 
             "pong" -> {
